@@ -29,10 +29,10 @@ Full exact source diff is `source_diff_D_to_F1.patch`.
 From this folder, with Python 3, Pillow, NumPy, FFmpeg, and the included DASM/Stella binaries installed/usable:
 
 ```sh
-python source/build.py
+PATH="$PWD/hardmode/toolchain:$PATH" python3 hardmode/source/build.py
 ```
 
-The build script expects its original project layout (`source/`, `toolchain/`, and `build/arrow_halo_romdev4/`); see `REPRODUCE.md` for the package-root command and fixture examples. The packaged `.lst`, `.sym`, `.log`, bank binaries, and SHA sums are from the clean DASM build.
+The package is self-contained for a DASM rebuild: `hardmode/source/`, `hardmode/toolchain/`, and `build/arrow_halo_romdev4/` are in the package root. See `REPRODUCE.md` for fixture examples. The packaged `.lst`, `.sym`, `.log`, bank binaries, and SHA sums are from the clean DASM build.
 
 ## Evidence guide
 
