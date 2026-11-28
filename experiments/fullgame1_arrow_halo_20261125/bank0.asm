@@ -22,6 +22,7 @@ ArrowDX   = $A3
 ArrowDY   = $A4
 KnightDir = $A5
 Stage     = $AA
+StageDir  = $AB
 Lives     = $AC
 ScoreLo   = $AD
 ScoreHi   = $AE
@@ -74,8 +75,10 @@ AuxMode   = $EF
         SEG GameAux
         ORG $F000
 ColdBoot:
-        lda $FFF9
-        jmp $F000
+        jmp ColdGateway
+        nop
+        nop
+        nop
 ; Bounded two-segment refinement of the conservative LOS (old fast path first).
 ; ScratchMin/Max = x bounds; ScratchIX/Y = y bounds. No new RAM.
 RangerLaneRefined:
@@ -208,8 +211,10 @@ ActorEntry:
         beq ActorsRunning
         cmp #2
         beq ActorsRespawning
-        jsr ActorInitialize
-        jmp AuxiliaryReturn
+        jmp ActorInitialize
+        nop
+        nop
+        nop
 ActorsRespawning:
         jsr RepositionSurvivors
         jsr ChooseP1
@@ -255,9 +260,11 @@ ClearActorRAM:
         sta Reserves
         lda #0
         sta NextSlot
-        jsr InstallWorldMap
-        jsr ChooseP1
-        rts
+        jmp LabInitFinish
+        nop
+        nop
+        nop
+        nop
 
 Knight1Tick:
         ldx #0
@@ -741,6 +748,48 @@ RangerPress:
         jmp RangerAimWindow
 
 DuelPressNear: dc.b 0,6,12,22
+        ORG $F4B9
+; HEALTH IV: direct entry saves 3 cycles; this JMP restores that cost.
+; The original init return + caller JMP costs 9 cycles; keep that envelope.
+LabInitFinish:
+        jsr InstallWorldMap
+        jsr ChooseP1
+        jmp ApplyWorldHP
+        ORG $F4C5
+; Stage 1-2 forest, 3-4 mountain, 5-6 dream, 7-8 night.
+; This gap follows the HEALTH cycle-compensated init routine.
+ApplyWorldHP:
+        ldx Stage
+        dex
+        txa
+        lsr
+        sta ScratchMin
+        asl
+        clc
+        adc ScratchMin
+        tax
+        lda StageDir
+        and #$60
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        clc
+        adc #0
+        tay
+        txa
+        clc
+        adc TierOffset,y
+        tax
+        lda KnightHealth,x
+        sta K1Alive
+        sta K2Alive
+        jmp AuxiliaryReturn
+TierOffset:
+        dc.b 0,1,2
+KnightHealth:
+        dc.b 2,3,4,3,4,5,3,4,5,4,5,6
         ORG $F500
 ; Forward blade and inflated player body overlap. The 8-clock P1
 ; strike mask extends only a few clocks beyond the centre of the knight.
@@ -1121,6 +1170,7 @@ ReserveCountdown:
         beq ReservePoint
         ldx #7
 ReservePoint:
+        stx ScratchMax       ; keep the chosen actor slot while X indexes the HP table
         lda #24
         ldy PlayerX
         cpy #80
@@ -1138,7 +1188,31 @@ ReserveFarSide:
         eor #$FF
         and AttackState
         sta AttackState
-        lda #3
+        ldy Stage
+        dey
+        tya
+        lsr
+        sta ScratchMin
+        asl
+        clc
+        adc ScratchMin
+        tax
+        lda StageDir
+        and #$60
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        tay
+        txa
+        clc
+        adc TierOffset,y
+        tax
+        lda KnightHealth,x
+        tay
+        ldx ScratchMax
+        tya
         sta K1Alive,x
         dec Reserves
         lda #0
@@ -1393,7 +1467,7 @@ WorldPFHi:
         dc.b $FA,$FA,$FA,$FA,$FB,$FB,$FB,$FC,$FC
 WorldRects:
         dc.b $10,$30,$06,$30,$70,$90,$06,$30,$10,$30,$78,$A4,$70,$90,$78,$A4 ; Revision 3 stage 1, internal Y = arena Y - 9
-        dc.b $14,$30,$08,$34,$64,$80,$08,$34,$14,$30,$76,$A0,$64,$80,$76,$A0 ; HEALTH-3 swapped stage 2 motif rectangles
+        dc.b $14,$2C,$08,$34,$68,$80,$08,$34,$14,$2C,$76,$A0,$68,$80,$76,$A0 ; Stage 2 collision edge aligned to the visible inner tree trunks
         dc.b $10,$30,$0A,$2C,$70,$90,$0A,$2C,$10,$30,$7E,$9E,$70,$90,$7E,$9E ; Revision 3 stage 3, internal Y = arena Y - 9
         dc.b $14,$30,$0E,$2E,$64,$80,$0E,$2E,$14,$30,$7A,$9C,$64,$80,$7A,$9C ; HEALTH-3 swapped stage 4 motif rectangles
         dc.b $10,$2C,$06,$30,$74,$90,$06,$30,$10,$30,$7A,$A2,$70,$90,$7A,$A2 ; Revision 3 stage 5, internal Y = arena Y - 9
@@ -2122,6 +2196,16 @@ RangerCheckY:
 RangerFree:
         lda #0
         rts
+        ORG $FFE8
+ColdGateway:
+        nop
+        nop
+        nop
+        nop
+        jmp ColdSwitch     ; 11 cycles of compensation before F6 switch
+        ORG $FFF0
+ColdSwitch:
+        lda $FFF9          ; following opcode in bank3
         ORG $FFFC
-        dc.w ColdBoot
-        dc.w ColdBoot
+        dc.w ColdGateway
+        dc.w ColdGateway
