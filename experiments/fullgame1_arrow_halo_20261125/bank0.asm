@@ -1409,7 +1409,7 @@ WorldPFHi:
         dc.b $FA,$FA,$FA,$FA,$FB,$FB,$FB,$FC,$FC
 WorldRects:
         dc.b $10,$30,$06,$30,$70,$90,$06,$30,$10,$30,$78,$A4,$70,$90,$78,$A4 ; Revision 3 stage 1, internal Y = arena Y - 9
-        dc.b $14,$30,$08,$34,$64,$80,$08,$34,$14,$30,$76,$A0,$64,$80,$76,$A0 ; HEALTH-3 swapped stage 2 motif rectangles
+        dc.b $14,$2C,$08,$34,$68,$80,$08,$34,$14,$2C,$76,$A0,$68,$80,$76,$A0 ; Stage 2 collision edge aligned to the visible inner tree trunks
         dc.b $10,$30,$0A,$2C,$70,$90,$0A,$2C,$10,$30,$7E,$9E,$70,$90,$7E,$9E ; Revision 3 stage 3, internal Y = arena Y - 9
         dc.b $14,$30,$0E,$2E,$64,$80,$0E,$2E,$14,$30,$7A,$9C,$64,$80,$7A,$9C ; HEALTH-3 swapped stage 4 motif rectangles
         dc.b $10,$2C,$06,$30,$74,$90,$06,$30,$10,$30,$7A,$A2,$70,$90,$7A,$A2 ; Revision 3 stage 5, internal Y = arena Y - 9
