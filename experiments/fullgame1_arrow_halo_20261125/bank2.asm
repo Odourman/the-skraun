@@ -331,7 +331,8 @@ NextStage:
         lda Stage
         cmp #8
         bne StageForward
-        lda #$FF
+        lda StageDir
+        ora #$80
         sta StageDir
         jmp SetNewStage    ; duplicate endpoint 8, then reverse
 StageForward:
@@ -341,9 +342,15 @@ StageReverse:
         lda Stage
         cmp #1
         bne StageBackOne
-        lda #1
+        lda StageDir
+        and #$60
+        cmp #$40
+        beq TierSaturated
+        adc #$20
+TierSaturated:
+        ora #1
         sta StageDir
-        jmp SetNewStage    ; duplicate endpoint 1, then forward
+        jmp SetNewStage    ; cap difficulty only after a full pendulum cycle
 StageBackOne:
         dec Stage
 SetNewStage:

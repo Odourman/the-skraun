@@ -22,6 +22,7 @@ ArrowDX   = $A3
 ArrowDY   = $A4
 KnightDir = $A5
 Stage     = $AA
+StageDir  = $AB
 Lives     = $AC
 ScoreLo   = $AD
 ScoreHi   = $AE
@@ -762,13 +763,33 @@ ApplyWorldHP:
         dex
         txa
         lsr
+        sta ScratchMin
+        asl
+        clc
+        adc ScratchMin
+        tax
+        lda StageDir
+        and #$60
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        clc
+        adc #0
+        tay
+        txa
+        clc
+        adc TierOffset,y
         tax
         lda KnightHealth,x
         sta K1Alive
         sta K2Alive
         jmp AuxiliaryReturn
+TierOffset:
+        dc.b 0,1,2
 KnightHealth:
-        dc.b 2,3,3,4
+        dc.b 2,3,4,3,4,5,3,4,5,4,5,6
         ORG $F500
 ; Forward blade and inflated player body overlap. The 8-clock P1
 ; strike mask extends only a few clocks beyond the centre of the knight.
@@ -1149,6 +1170,7 @@ ReserveCountdown:
         beq ReservePoint
         ldx #7
 ReservePoint:
+        stx ScratchMax       ; keep the chosen actor slot while X indexes the HP table
         lda #24
         ldy PlayerX
         cpy #80
@@ -1170,8 +1192,27 @@ ReserveFarSide:
         dey
         tya
         lsr
+        sta ScratchMin
+        asl
+        clc
+        adc ScratchMin
+        tax
+        lda StageDir
+        and #$60
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
         tay
-        lda KnightHealth,y
+        txa
+        clc
+        adc TierOffset,y
+        tax
+        lda KnightHealth,x
+        tay
+        ldx ScratchMax
+        tya
         sta K1Alive,x
         dec Reserves
         lda #0
