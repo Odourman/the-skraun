@@ -1,0 +1,185 @@
+--- D/bank0.asm
++++ F1/bank0.asm
+@@ -323,7 +323,8 @@
+ NoKnightHit:
+         lda K1Strike,x
+         bne KnightReturn
+-        lda #24
++        ldy Level
++        lda KnightRestByLevel,y ; shorter rest tracks Skraun power, not a slower player
+         sta K1Rest,x
+         rts
+ KnightTryRest:
+@@ -1380,19 +1381,19 @@
+         adc #0
+         sta BonusHi
+         lda BonusHi
+-        cmp #$13
++        cmp #$27             ; 10,000-point threshold ($2710)
+         bcc NoExtraLife
+         bne ExtraLife
+         lda BonusLo
+-        cmp #$88
++        cmp #$10
+         bcc NoExtraLife
+ ExtraLife:
+         sec
+         lda BonusLo
+-        sbc #$88
++        sbc #$10
+         sta BonusLo
+         lda BonusHi
+-        sbc #$13
++        sbc #$27
+         sta BonusHi
+         lda Lives
+         cmp #9
+@@ -1431,7 +1432,9 @@
+ RangerColors:
+         dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
+ RangerCooldowns:
+-        dc.b 0,176,176,150,150,126,126,102,102
++        dc.b 0,144,144,120,120,96,96,72,72
++KnightRestByLevel:
++        dc.b 0,18,15,12
+ 
+ ; Eight physically different map layouts: 4 vertical shifts x mirror/repeat
+ ; of the established collision/visual source. No claim of final world art.
+--- D/bank3.asm
++++ F1/bank3.asm
+@@ -991,7 +991,26 @@
+         ORG $F654
+ EdgeBottomMask:
+         dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38
+-        ds 16,0
++; AttackState bits 2-6 count the full attack interval in four-frame units.
++; HaloFrames remains the exact active window used by rendering and hit logic.
++AttackCooldownTick:
++        lda AttackState
++        and #$7C
++        beq CooldownTickDone
++        lda AttackState
++        sec
++        sbc #4
++        sta AttackState
++CooldownTickDone:
++        rts
++AttackRadiusImpl:
++        ldx Level
++        lda RadiusTable,x
++        sta HaloRadius
++        rts
++AttackCooldownTotal:
++        dc.b 0,72,96,120       ; 12 active + 6/12/18 recovery frames
++        ds $F680-*,0
+         ORG $F680
+ GameBankEnter:
+         lda $FFF8         ; F8: switch to bank 0 on read
+@@ -1104,11 +1123,11 @@
+ AuraLeftMasks: dc.b $7F,$3F,$1F,$0F
+         ORG $F7A8
+ K1NeutralBytes:
+-        dc.b $4C,$64,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
++        dc.b $4C,$64,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$44,$38,$00
+ K1WarningBytes:
+-        dc.b $4C,$64,$24,$34,$5C,$DC,$DC,$DC,$DE,$FF,$7D,$39,$7D,$45,$7D,$39,$00
++        dc.b $4C,$64,$24,$34,$5C,$DC,$DC,$DC,$DE,$FF,$7D,$39,$7D,$45,$45,$39,$00
+ K1StrikeBytes:
+-        dc.b $4C,$64,$24,$34,$5C,$DC,$DF,$DF,$DC,$FC,$7C,$38,$7C,$44,$7C,$38,$00
++        dc.b $4C,$64,$24,$34,$5C,$DC,$DF,$DF,$DC,$FC,$7C,$38,$7C,$44,$44,$38,$00
+ R1NeutralBytes:
+         dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
+ R1DrawBytes:
+@@ -1116,7 +1135,7 @@
+ R1ReleaseBytes:
+         dc.b $CC,$48,$48,$28,$32,$71,$71,$7F,$71,$71,$71,$32,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
+ K1WalkBBytes:
+-        dc.b $68,$2C,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
++        dc.b $68,$2C,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$44,$38,$00
+         ORG $F820
+ WorldPFIndex:
+         ds 2,0
+@@ -1261,6 +1280,7 @@
+         ORG $F9B2
+ UpdateAttack:
+         ; The release latch follows hardware even during RESET or loss.
++        jsr AttackCooldownTick
+         lda HaloFrames
+         beq ReadFire
+         dec HaloFrames
+@@ -1280,14 +1300,13 @@
+         lda Lives
+         beq AttackRadius
+         lda AttackState
+-        and #$80
+-        beq FreshAttack
+-        lda #0
+-        sta AttackState       ; the start press is consumed by the latch
+-        sta ScoreTop
+-        beq AttackRadius
++        bmi StartWaitPress
++        and #$7C
++        bne AttackRadius
+ FreshAttack:
+-        sta AttackState       ; clear both tags even while the last halo shows
++        ldx Level
++        lda AttackCooldownTotal,x
++        sta AttackState
+         lda #12
+         sta HaloFrames
+         ldx Level
+@@ -1295,11 +1314,13 @@
+         cmp SoundFrames
+         bcc AttackRadius
+         sta SoundFrames
++        bne AttackRadius       ; all level halo cues are nonzero
++StartWaitPress:
++        lda #0
++        sta AttackState       ; the start press is consumed by the latch
++        sta ScoreTop
+ AttackRadius:
+-        ldx Level
+-        lda RadiusTable,x
+-        sta HaloRadius
+-        rts
++        jmp AttackRadiusImpl
+ 
+         ORG $FA00
+ PlayPF1:
+--- D/build.py
++++ F1/build.py
+@@ -1,7 +1,7 @@
+ #!/usr/bin/env python3
+-"""Build the playable 3-level closed-rune halo and 2px true-Y arrow from four F6 bank sources.
+-User-authorized FULLGAME-1 scope on branch from frozen adaptive PR #53.
+-REAL DASM required. Output reproducible, no "released" claim implied.
++"""Build the hard-mode and knight-visor candidate from four F6 bank sources.
++Frozen input is PR79/D commit 3d95b2c5dd8bf22eb054a635b139b376a812a56d.
++REAL DASM required. The expected output hash pins this developer checkpoint.
+ """
+ from pathlib import Path
+ import hashlib, subprocess, shutil, sys, json
+@@ -9,11 +9,9 @@
+ ROOT = HERE.parents[1]
+ OUT = ROOT / "build" / "arrow_halo_romdev4"
+ OUT.mkdir(parents=True, exist_ok=True)
+-EXPECTED = "c8f7c34bfa984cc6ded027b47048b402042c58acb44fd670bbee140e2290642c"
+-FROZEN_PR59 = "bb7db027779f96fc02cff5b92dc94113e8db6a4b4ecf20ad537a33e08db598a5"
+-FROZEN_PR58 = "83f35c6d1c24be9391a845d377b4d24ee9d2b20647ca5f993d3cb54e646acbfa"
+-FROZEN_PR56 = "2587a1a1a6905c5447cbe4cd44ea92b495346450ab2727f298af36a5fee28572"
+-BASELINE = "d2a0a1b57ac9c78b2af14f77800f7c1ecf99aaa43f60e8c4216974f18aed2a0e"
++EXPECTED = "69a32da84b4dad63d65969a7b536060bfdf77446a074dad39c42666c2e58a4b6"
++FROZEN_PR79_COMMIT = "3d95b2c5dd8bf22eb054a635b139b376a812a56d"
++BASELINE = "c8f7c34bfa984cc6ded027b47048b402042c58acb44fd670bbee140e2290642c"
+ parts = []
+ usage = []
+ for n in range(4):
+@@ -34,7 +32,7 @@
+ if EXPECTED and sha != EXPECTED:raise RuntimeError("OUTPUT ROM NOT FROZEN CHECKPOINT: "+sha)
+ (OUT/"THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin").write_bytes(rom)
+ (OUT/"SHA256SUMS.txt").write_text(sha+"  THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin\n")
+-(OUT/"BANK_USAGE.json").write_text(json.dumps({"mapper":"F6 (NO SC RAM)","rom_sha256":sha,"frozen_adaptive_sha256":BASELINE,"frozen_pr56_sha256":FROZEN_PR56,"frozen_pr58_sha256":FROZEN_PR58,"frozen_pr59_sha256":FROZEN_PR59,"banks":usage},indent=2)+"\n")
++(OUT/"BANK_USAGE.json").write_text(json.dumps({"mapper":"F6 (NO SC RAM)","rom_sha256":sha,"baseline_commit":FROZEN_PR79_COMMIT,"baseline_rom_sha256":BASELINE,"banks":usage},indent=2)+"\n")
+ compat = ROOT / "build" / "fullgame1"
+ compat.mkdir(parents=True, exist_ok=True)
+ shutil.copy2(OUT/"THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin",compat/"THE_SKRAUN_FULLGAME1_F6_NTSC.bin")
