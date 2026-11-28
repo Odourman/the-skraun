@@ -74,8 +74,10 @@ AuxMode   = $EF
         SEG GameAux
         ORG $F000
 ColdBoot:
-        lda $FFF9
-        jmp $F000
+        jmp ColdGateway
+        nop
+        nop
+        nop
 ; Bounded two-segment refinement of the conservative LOS (old fast path first).
 ; ScratchMin/Max = x bounds; ScratchIX/Y = y bounds. No new RAM.
 RangerLaneRefined:
@@ -208,8 +210,10 @@ ActorEntry:
         beq ActorsRunning
         cmp #2
         beq ActorsRespawning
-        jsr ActorInitialize
-        jmp AuxiliaryReturn
+        jmp ActorInitialize
+        nop
+        nop
+        nop
 ActorsRespawning:
         jsr RepositionSurvivors
         jsr ChooseP1
@@ -255,9 +259,11 @@ ClearActorRAM:
         sta Reserves
         lda #0
         sta NextSlot
-        jsr InstallWorldMap
-        jsr ChooseP1
-        rts
+        jmp LabInitFinish
+        nop
+        nop
+        nop
+        nop
 
 Knight1Tick:
         ldx #0
@@ -741,6 +747,16 @@ RangerPress:
         jmp RangerAimWindow
 
 DuelPressNear: dc.b 0,6,12,22
+        ORG $F4B9
+; HEALTH IV: direct entry saves 3 cycles; this JMP restores that cost.
+; The original init return + caller JMP costs 9 cycles; keep that envelope.
+LabInitFinish:
+        jsr InstallWorldMap
+        jsr ChooseP1
+        nop
+        nop
+        nop
+        jmp AuxiliaryReturn
         ORG $F500
 ; Forward blade and inflated player body overlap. The 8-clock P1
 ; strike mask extends only a few clocks beyond the centre of the knight.
@@ -2122,6 +2138,16 @@ RangerCheckY:
 RangerFree:
         lda #0
         rts
+        ORG $FFE8
+ColdGateway:
+        nop
+        nop
+        nop
+        nop
+        jmp ColdSwitch     ; 11 cycles of compensation before F6 switch
+        ORG $FFF0
+ColdSwitch:
+        lda $FFF9          ; following opcode in bank3
         ORG $FFFC
-        dc.w ColdBoot
-        dc.w ColdBoot
+        dc.w ColdGateway
+        dc.w ColdGateway
