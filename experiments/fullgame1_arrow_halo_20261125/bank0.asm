@@ -753,10 +753,22 @@ DuelPressNear: dc.b 0,6,12,22
 LabInitFinish:
         jsr InstallWorldMap
         jsr ChooseP1
-        nop
-        nop
-        nop
+        jmp ApplyWorldHP
+        ORG $F4C5
+; Stage 1-2 forest, 3-4 mountain, 5-6 dream, 7-8 night.
+; This gap follows the HEALTH cycle-compensated init routine.
+ApplyWorldHP:
+        ldx Stage
+        dex
+        txa
+        lsr
+        tax
+        lda KnightHealth,x
+        sta K1Alive
+        sta K2Alive
         jmp AuxiliaryReturn
+KnightHealth:
+        dc.b 2,3,3,4
         ORG $F500
 ; Forward blade and inflated player body overlap. The 8-clock P1
 ; strike mask extends only a few clocks beyond the centre of the knight.
@@ -1154,7 +1166,12 @@ ReserveFarSide:
         eor #$FF
         and AttackState
         sta AttackState
-        lda #3
+        ldy Stage
+        dey
+        tya
+        lsr
+        tay
+        lda KnightHealth,y
         sta K1Alive,x
         dec Reserves
         lda #0
