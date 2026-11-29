@@ -1,0 +1,24 @@
+--- a/experiments/fullgame1_arrow_halo_20261125/bank3.asm
++++ b/experiments/fullgame1_arrow_halo_20261125/bank3.asm
+@@ -1263,20 +1263,7 @@
+         dc.b $02,$00         ; original banded M1 display, physically partial
+         ds 94,0           ; F942..F99F required M1 arrow ROM guard
+         ORG $F9A0
+-PositionMissile0:
+-        sta WSYNC
+-        sec
+-M0PositionLoop:
+-        sbc #15
+-        bcs M0PositionLoop
+-        eor #7
+-        asl
+-        asl
+-        asl
+-        asl
+-        sta HMM0
+-        sta RESM0
+-        rts
++; HEALTH V: reserved ROM $F9A0..$F9B1
+         ORG $F9B2
+ UpdateAttack:
+         ; The release latch follows hardware even during RESET or loss.

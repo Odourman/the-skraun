@@ -1,0 +1,129 @@
+RIOT,stack mirror,assembler aliases,reserved
+$80,$180,bank0.asm:10:PlayerX | bank2.asm:18:PlayerX | bank3.asm:53:PlayerX,check phase before reuse
+$81,$181,bank0.asm:11:PlayerY | bank2.asm:19:PlayerY | bank3.asm:54:PlayerY,check phase before reuse
+$82,$182,bank0.asm:12:Level | bank2.asm:20:Level | bank3.asm:55:Level,check phase before reuse
+$83,$183,bank0.asm:14:JoyState | bank3.asm:56:JoyState,check phase before reuse
+$84,$184,bank0.asm:30:ScoreTop | bank2.asm:22:ScoreTop | bank3.asm:57:ScoreTop,check phase before reuse
+$85,$185,bank1.asm:16:SoundReq1,check phase before reuse
+$86,$186,bank3.asm:59:Phase,check phase before reuse
+$87,$187,bank3.asm:60:DiagonalSkip,check phase before reuse
+$88,$188,bank3.asm:61:SpriteHeight,check phase before reuse
+$89,$189,bank3.asm:62:ArrowRowPtr,check phase before reuse
+$8A,$18A,,check phase before reuse
+$8B,$18B,bank3.asm:64:GfxPtr,check phase before reuse
+$8C,$18C,,check phase before reuse
+$8D,$18D,bank0.asm:13:FrameCount | bank2.asm:21:FrameCount | bank3.asm:65:FrameCount,check phase before reuse
+$8E,$18E,bank3.asm:66:Facing,check phase before reuse
+$8F,$18F,bank3.asm:67:MotionDid,check phase before reuse
+$90,$190,bank2.asm:977:KBNewX | bank3.asm:68:TryX,check phase before reuse
+$91,$191,bank2.asm:978:KBNewY | bank3.asm:69:TryY,check phase before reuse
+$92,$192,bank3.asm:70:TestLevel,check phase before reuse
+$93,$193,bank3.asm:71:RectPtr,check phase before reuse
+$94,$194,,check phase before reuse
+$95,$195,bank3.asm:58:HudLifePtr | bank3.asm:72:RectIndex,check phase before reuse
+$96,$196,bank3.asm:73:RenderX,check phase before reuse
+$97,$197,bank3.asm:74:RenderBottom,check phase before reuse
+$98,$198,bank0.asm:15:HalfW | bank2.asm:45:HalfW | bank3.asm:75:HalfW,check phase before reuse
+$99,$199,bank0.asm:16:HalfH | bank2.asm:46:HalfH | bank3.asm:76:HalfH,check phase before reuse
+$9A,$19A,,check phase before reuse
+$9B,$19B,bank3.asm:77:BaseX,check phase before reuse
+$9C,$19C,bank2.asm:24:OrbMask | bank3.asm:78:OrbMask,check phase before reuse
+$9D,$19D,bank2.asm:25:ArrowCool | bank3.asm:79:ArrowCool,check phase before reuse
+$9E,$19E,bank0.asm:17:HaloFrames | bank2.asm:26:HaloFrames | bank3.asm:80:HaloFrames,check phase before reuse
+$9F,$19F,bank0.asm:18:AttackState | bank2.asm:27:AttackState | bank3.asm:81:AttackState,check phase before reuse
+$A0,$1A0,bank0.asm:19:HaloRadius | bank2.asm:47:HaloRadius | bank3.asm:82:HaloRadius,check phase before reuse
+$A1,$1A1,bank0.asm:20:ArrowMajor | bank2.asm:28:ArrowMajor | bank3.asm:83:ArrowMajor,check phase before reuse
+$A2,$1A2,bank0.asm:21:ArrowMinor | bank2.asm:29:ArrowMinor | bank3.asm:84:ArrowMinor,check phase before reuse
+$A3,$1A3,bank0.asm:22:ArrowDX | bank2.asm:42:ArrowDX | bank3.asm:85:ArrowDX,check phase before reuse
+$A4,$1A4,bank0.asm:23:ArrowDY | bank2.asm:43:ArrowDY | bank3.asm:86:ArrowDY,check phase before reuse
+$A5,$1A5,bank0.asm:24:KnightDir | bank2.asm:44:KnightDir | bank3.asm:87:KnightDir,check phase before reuse
+$A6,$1A6,bank3.asm:88:HaloRowPtr,check phase before reuse
+$A7,$1A7,,check phase before reuse
+$A8,$1A8,bank3.asm:89:OrbRowPtr,check phase before reuse
+$A9,$1A9,,check phase before reuse
+$AA,$1AA,bank0.asm:25:Stage | bank2.asm:30:Stage | bank3.asm:91:Stage,check phase before reuse
+$AB,$1AB,bank0.asm:26:StageDir | bank2.asm:31:StageDir | bank3.asm:92:StageDir,check phase before reuse
+$AC,$1AC,bank0.asm:27:Lives | bank2.asm:32:Lives | bank3.asm:93:Lives,check phase before reuse
+$AD,$1AD,bank0.asm:28:ScoreLo | bank1.asm:20:ScoreLo | bank2.asm:33:ScoreLo | bank3.asm:94:ScoreLo,check phase before reuse
+$AE,$1AE,bank0.asm:29:ScoreHi | bank1.asm:19:ScoreHi | bank2.asm:34:ScoreHi | bank3.asm:95:ScoreHi,check phase before reuse
+$AF,$1AF,bank0.asm:31:KnightX | bank2.asm:35:KnightX | bank3.asm:96:KnightX,check phase before reuse
+$B0,$1B0,bank0.asm:32:SwordWarn | bank2.asm:36:SwordWarn | bank3.asm:97:SwordWarn,check phase before reuse
+$B1,$1B1,bank0.asm:33:SwordStrike | bank2.asm:37:SwordStrike | bank3.asm:98:SwordStrike,check phase before reuse
+$B2,$1B2,bank0.asm:34:ArrowError | bank2.asm:38:ArrowError | bank3.asm:99:ArrowError,check phase before reuse
+$B3,$1B3,bank0.asm:35:Invuln | bank2.asm:39:Invulnerable | bank3.asm:100:Invulnerable,check phase before reuse
+$B4,$1B4,bank0.asm:36:StageKills | bank2.asm:40:StageKills | bank3.asm:101:StageKills,check phase before reuse
+$B5,$1B5,bank0.asm:37:KillsNeed | bank2.asm:41:KillsNeed | bank3.asm:102:KillsNeed,check phase before reuse
+$B6,$1B6,bank2.asm:50:EnemyRowPtr | bank3.asm:104:EnemyRowPtr,check phase before reuse
+$B7,$1B7,,check phase before reuse
+$B8,$1B8,bank0.asm:38:ArrowX | bank2.asm:48:ArrowX | bank3.asm:106:ArrowX,check phase before reuse
+$B9,$1B9,bank0.asm:39:ArrowY | bank2.asm:49:ArrowY | bank3.asm:107:ArrowY,check phase before reuse
+$BA,$1BA,bank2.asm:54:OrbX | bank3.asm:108:OrbX,check phase before reuse
+$BB,$1BB,bank2.asm:55:OrbDirty | bank3.asm:109:OrbDirty,check phase before reuse
+$BC,$1BC,bank0.asm:40:BonusLo | bank2.asm:56:BonusLo,check phase before reuse
+$BD,$1BD,bank0.asm:41:BonusHi | bank2.asm:57:BonusHi,check phase before reuse
+$BE,$1BE,bank0.asm:42:StagePause | bank2.asm:58:StagePause,check phase before reuse
+$BF,$1BF,bank0.asm:43:SoundFrames | bank1.asm:15:SoundReq | bank2.asm:52:SoundFrames | bank3.asm:105:SoundFrames,check phase before reuse
+$C0,$1C0,,check phase before reuse
+$C1,$1C1,,check phase before reuse
+$C2,$1C2,,check phase before reuse
+$C3,$1C3,,check phase before reuse
+$C4,$1C4,,check phase before reuse
+$C5,$1C5,,check phase before reuse
+$C6,$1C6,,check phase before reuse
+$C7,$1C7,,check phase before reuse
+$C8,$1C8,,check phase before reuse
+$C9,$1C9,,check phase before reuse
+$CA,$1CA,,check phase before reuse
+$CB,$1CB,,check phase before reuse
+$CC,$1CC,,check phase before reuse
+$CD,$1CD,,check phase before reuse
+$CE,$1CE,,check phase before reuse
+$CF,$1CF,,check phase before reuse
+$D0,$1D0,bank0.asm:44:K1X | bank2.asm:967:KBX,check phase before reuse
+$D1,$1D1,bank0.asm:45:K1Y | bank2.asm:968:KBY,check phase before reuse
+$D2,$1D2,bank0.asm:46:K1Warn | bank2.asm:969:KBWarn,check phase before reuse
+$D3,$1D3,bank0.asm:47:K1Strike | bank2.asm:970:KBStrike,check phase before reuse
+$D4,$1D4,bank0.asm:48:K1Rest | bank2.asm:971:KBRest,check phase before reuse
+$D5,$1D5,bank0.asm:49:K1Alive,check phase before reuse
+$D6,$1D6,bank0.asm:50:K1Facing | bank2.asm:972:KBFacing,check phase before reuse
+$D7,$1D7,bank0.asm:51:K2X,check phase before reuse
+$D8,$1D8,bank0.asm:52:K2Y,check phase before reuse
+$D9,$1D9,bank0.asm:53:K2Warn,check phase before reuse
+$DA,$1DA,bank0.asm:54:K2Strike,check phase before reuse
+$DB,$1DB,bank0.asm:55:K2Rest,check phase before reuse
+$DC,$1DC,bank0.asm:56:K2Alive,check phase before reuse
+$DD,$1DD,bank0.asm:57:K2Facing,check phase before reuse
+$DE,$1DE,bank0.asm:58:RX,check phase before reuse
+$DF,$1DF,bank0.asm:59:RY,check phase before reuse
+$E0,$1E0,bank0.asm:60:RDraw,check phase before reuse
+$E1,$1E1,bank0.asm:61:RRelease,check phase before reuse
+$E2,$1E2,bank0.asm:62:RCool,check phase before reuse
+$E3,$1E3,bank0.asm:63:RAlive,check phase before reuse
+$E4,$1E4,bank0.asm:64:DrawSlot,check phase before reuse
+$E5,$1E5,bank0.asm:65:Reserves,check phase before reuse
+$E6,$1E6,bank0.asm:66:ResWait,check phase before reuse
+$E7,$1E7,bank0.asm:67:NextSlot,check phase before reuse
+$E8,$1E8,bank0.asm:68:EnemyBottom | bank0.asm:69:ScratchIX | bank2.asm:973:KBDX | bank3.asm:103:EnemyBottom,check phase before reuse
+$E9,$1E9,bank0.asm:70:ScratchMin | bank2.asm:974:KBDY,check phase before reuse
+$EA,$1EA,bank0.asm:71:ScratchMax | bank2.asm:975:KBMag,check phase before reuse
+$EB,$1EB,bank0.asm:72:ScratchY | bank2.asm:59:ScratchY | bank2.asm:976:KBDir,check phase before reuse
+$EC,$1EC,bank0.asm:73:WorldPFPtr | bank2.asm:51:WorldPFPtr | bank3.asm:63:WorldPFPtr,check phase before reuse
+$ED,$1ED,,check phase before reuse
+$EE,$1EE,bank0.asm:74:WorldShift | bank1.asm:17:Voice0,check phase before reuse
+$EF,$1EF,bank0.asm:75:AuxMode | bank1.asm:18:Voice1,check phase before reuse
+$F0,$1F0,,stack reservation
+$F1,$1F1,,stack reservation
+$F2,$1F2,,stack reservation
+$F3,$1F3,,stack reservation
+$F4,$1F4,,stack reservation
+$F5,$1F5,,stack reservation
+$F6,$1F6,,stack reservation
+$F7,$1F7,,stack reservation
+$F8,$1F8,,stack reservation
+$F9,$1F9,,stack reservation
+$FA,$1FA,,stack reservation
+$FB,$1FB,,stack reservation
+$FC,$1FC,,stack reservation
+$FD,$1FD,,stack reservation
+$FE,$1FE,,stack reservation
+$FF,$1FF,,stack reservation
