@@ -1,6 +1,6 @@
-; FULLGAME-1 F6 bank0: independent logical K1/K2/Ranger for experimental play.
-; THIS IS A DEVELOPMENT CANDIDATE. All three share a phase-multiplexed P1
-; and currently display on one fixed Y-band. No claim of full game/3 sprites.
+; MAIN VI A-D arcade-overhaul candidate, derived from byte-exact PR80/F1.
+; F6/NTSC: two knight actor slots plus one sequential Ranger, shared P1 path.
+; Candidate is developer-observed; see the handoff for measured limits.
         processor 6502
 COLUP1    = $07
 NUSIZ1    = $05
@@ -11,6 +11,7 @@ PlayerX   = $80
 PlayerY   = $81
 Level     = $82
 FrameCount= $8D
+JoyState  = $83
 HalfW     = $98
 HalfH     = $99
 HaloFrames= $9E
@@ -234,16 +235,12 @@ ClearActorRAM:
         sta $D0,x
         dex
         bpl ClearActorRAM
-        lda #122
-        sta K1X
-        lda #96
-        sta K1Y
         lda #3
         sta K1Alive
-        lda #43
-        sta K2X
-        lda #96
-        sta K2Y
+        ldx #0
+        jsr SpawnKnight
+        ldx #7
+        jsr SpawnKnight
         lda #3
         sta K2Alive
         lda #140       ; Ranger enters away from P0, no point-blank arrow
@@ -254,9 +251,14 @@ ClearActorRAM:
         sta RAlive
         lda #36
         sta RCool
-        lda KillsNeed
-        sec
-        sbc #3
+        lda $B6                 ; stage setup's remaining knight quota
+        sta Reserves
+        lda $B7                 ; pack future Rangers into the high nibble
+        asl
+        asl
+        asl
+        asl
+        ora Reserves
         sta Reserves
         lda #0
         sta NextSlot
@@ -294,7 +296,7 @@ KnightExists:
         sta K1Alive,x
         lda #$90               ; short existing impact envelope
         jsr QueueSound
-        jmp KnightTimer
+        jmp KnockBankEnter
 KnightDefeated:
         lda #0
         sta K1Alive,x
@@ -305,7 +307,7 @@ KnightTimer:
         dec K1Warn,x
         bne KnightReturn
         jsr SwordAdvance
-        lda #9
+        lda #11
         sta K1Strike,x
         ; Audible sword hit-window cue. Strike outranks prior warning.
         lda #$A0
@@ -335,7 +337,7 @@ KnightTryRest:
 KnightReady:
         jsr KnightInRange
         beq KnightChase
-        lda #16
+        lda #14
         sta K1Warn,x
         ; Short telegraph cue: never interrupt an existing sound event.
         lda #$B0
@@ -535,7 +537,7 @@ KnightCanHit:
         bne KnightCheck2Visible
         lda DrawSlot
         beq KnightIsVisible
-        jmp KnightIsHidden
+        bne KnightIsHidden
 KnightCheck2Visible:
         lda DrawSlot
         cmp #1
@@ -546,10 +548,13 @@ KnightIsHidden:
 KnightIsVisible:
         lda SwordStrike    ; snapshot drawn during the current visible frame
         beq KnightOut
+KnightHitWindow:
         lda Invuln
         bne KnightOut
+KnightHitCheck:
         jsr SwordOverlapsBody
         beq KnightOut
+KnightHitObstacleCheck:
 SwordTestObstacles:
         ; Physical solids $C0-$CF are now unexpanded 4 x 4B.
         ; Test horizontal cast from attackerY through each rectangle.
@@ -598,7 +603,7 @@ SwordNextObstacle:
 DamagePlayer:
         lda Invuln
         bne DamageDone
-        lda #60
+        lda #36
         sta Invuln
         lda #$C0
         jsr QueueSound
@@ -700,7 +705,7 @@ PairReject:
         rts
 
 DuelNear: dc.b 0,12,19,28
-DuelFar: dc.b 0,40,47,53
+DuelFar: dc.b 0,40,47,96
 DuelHoldRange: dc.b 0,24,29,38
 
 RangerDuel:
@@ -1149,10 +1154,9 @@ SpawnDone:
 
 ReserveTick:
         lda Reserves
+        and #$0F
         beq ReserveDone
-        ; Reserve appears ~72 NTSC frames *after* a knight slot
-        ; becomes vacant. A full wave never respawns already killed
-        ; knights: Reserves is the exact remaining unseen quota.
+        ; Low nibble is the exact unseen knight quota.
         lda K1Alive
         beq ReserveSlotOpen
         lda K2Alive
@@ -1160,7 +1164,7 @@ ReserveTick:
 ReserveSlotOpen:
         lda ResWait
         bne ReserveCountdown
-        lda #72
+        lda #28
         sta ResWait
         rts
 ReserveCountdown:
@@ -1172,15 +1176,7 @@ ReserveCountdown:
         ldx #7
 ReservePoint:
         stx ScratchMax       ; keep the chosen actor slot while X indexes the HP table
-        lda #24
-        ldy PlayerX
-        cpy #80
-        bcs ReserveFarSide
-        lda #136
-ReserveFarSide:
-        sta K1X,x
-        lda #88
-        sta K1Y,x
+        jsr SpawnKnight
         lda #0
         sta K1Warn,x
         sta K1Strike,x
@@ -1215,7 +1211,10 @@ ReserveFarSide:
         ldx ScratchMax
         tya
         sta K1Alive,x
-        dec Reserves
+        lda Reserves
+        sec
+        sbc #1
+        sta Reserves
         lda #0
         sta ResWait
         rts
@@ -1225,7 +1224,6 @@ ReserveOccupied:
         sta ResWait
 ReserveDone:
         rts
-
 ChooseP1:
         lda RAlive
         and #1
@@ -1336,6 +1334,25 @@ AwardKnight:
         jsr QueueSound
         jmp AwardAny
 AwardRanger:
+        lda #0
+        sta ArrowDX
+        sta ArrowDY
+        lda Reserves
+        and #$F0
+        beq AwardRangerNoReserve
+        lda Reserves
+        sec
+        sbc #$10
+        sta Reserves
+        lda #2
+        sta RAlive
+        lda #12
+        sta RCool
+        lda #0
+        sta RDraw
+        sta RRelease
+        sta ResWait
+AwardRangerNoReserve:
         ldx #250
         lda #$50
         jsr QueueSound
@@ -1381,19 +1398,19 @@ ScoreIncreaseDone:
         adc #0
         sta BonusHi
         lda BonusHi
-        cmp #$27             ; 10,000-point threshold ($2710)
+        cmp #$4E             ; 20,000-point threshold ($4E20)
         bcc NoExtraLife
         bne ExtraLife
         lda BonusLo
-        cmp #$10
+        cmp #$20
         bcc NoExtraLife
 ExtraLife:
         sec
         lda BonusLo
-        sbc #$10
+        sbc #$20
         sta BonusLo
         lda BonusHi
-        sbc #$27
+        sbc #$4E
         sta BonusHi
         lda Lives
         cmp #9
@@ -1428,13 +1445,6 @@ QueuePriorityVoice1:
         bcc SoundReqLower
         sta $85
         rts
-
-RangerColors:
-        dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
-RangerCooldowns:
-        dc.b 0,144,144,120,120,96,96,72,72
-KnightRestByLevel:
-        dc.b 0,18,15,12
 
 ; Eight physically different map layouts: 4 vertical shifts x mirror/repeat
 ; of the established collision/visual source. No claim of final world art.
@@ -1497,9 +1507,6 @@ RangerFallbackReserve:
         cmp #12
         bcc RangerTimerTooLate
         jmp RangerFallbackAllowed
-
-KnightAttackBit:
-        dc.b 1,0,0,0,0,0,0,2
 
 RangerOnlyEnemy:
         lda StageKills
@@ -1845,7 +1852,7 @@ RangerStandardShot:
         cmp #26
         bcc RangerAbort
 RangerMaxShot:
-        cmp #53
+        cmp #96
         bcs RangerAbort
         lda ArrowDX
         bne RangerAbort
@@ -1906,7 +1913,7 @@ RangerStandardBand:
         cmp RetreatThreshold,x
         bcs RangerRetreat
         tya
-        cmp #53
+        cmp #96
         bcs RangerApproach
         lda RCool
         bne RangerDoneNear
@@ -2199,6 +2206,79 @@ RangerCheckY:
 RangerFree:
         lda #0
         rts
+
+; Four edge approaches plus corner fallbacks, tested with KnightBlocked.
+SpawnKnight:
+        stx ScratchMax
+        lda FrameCount
+        eor JoyState
+        eor ScratchMax
+        eor PlayerX
+        eor PlayerY
+        eor ScoreLo
+        eor Stage
+        and #3
+        sta ScratchMin
+        lda #4
+        sta ScratchY
+SpawnKnightTry:
+        ldy ScratchMin
+        lda SpawnKnightX,y
+        ldx ScratchMax
+        sta K1X,x
+        ldy ScratchMin
+        lda SpawnKnightY,y
+        ldx ScratchMax
+        sta K1Y,x
+        jsr KnightBlocked
+        bne SpawnKnightNext
+        lda K1X,x
+        sec
+        sbc PlayerX
+        bcs SpawnKnightAbsX
+        eor #$FF
+        clc
+        adc #1
+SpawnKnightAbsX:
+        cmp #28
+        bcs SpawnKnightReady
+        lda K1Y,x
+        sec
+        sbc PlayerY
+        bcs SpawnKnightAbsY
+        eor #$FF
+        clc
+        adc #1
+SpawnKnightAbsY:
+        cmp #28
+        bcs SpawnKnightReady
+SpawnKnightNext:
+        lda ScratchMin
+        clc
+        adc #1
+        and #3
+        sta ScratchMin
+        dec ScratchY
+        bne SpawnKnightTry
+        ldx ScratchMax
+        lda #50
+        sta K1X,x
+        lda #145
+        sta K1Y,x
+SpawnKnightReady:
+        ldx ScratchMax
+        rts
+SpawnKnightX: dc.b 24,136,80,80
+SpawnKnightY: dc.b 88,88,34,155
+RangerColors: dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
+RangerCooldowns: dc.b 0,72,72,60,60,48,48,36,36
+KnightRestByLevel: dc.b 0,12,9,6
+KnightAttackBit: dc.b 1,0,0,0,0,0,0,2
+        ORG $FFE0
+; Tail gateway: current KnightTick return address remains on stack.
+KnockBankEnter:
+        lda $FFF8
+        rts                  ; fetched after bank2 returns via $FFE0
         ORG $FFE8
 ColdGateway:
         nop

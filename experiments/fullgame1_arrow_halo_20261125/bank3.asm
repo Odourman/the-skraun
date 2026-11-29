@@ -372,18 +372,18 @@ VisibleDone:
         jsr UpdateAttack
         jsr GameBankEnter ; F8 gameplay tick in overscan ONLY
 OrbXPlaced:
+        lda Level
+        cmp #3
+        bcs SelectOrbZero     ; retain OrbMask for later downlevel, hide it visually on L3
         lda OrbMask
         beq SelectOrbZero
-        lda FrameCount
-        clc
-        adc #1
-        and #2
-        bne SelectOrbZero
+        bit FrameCount        ; OrbMask is $02 here: preserve the same 2-on/2-off blink
+        beq SelectOrbZero
         lda #$0D    ; FD0D + pairs 57..60 selects the eight orb scanlines
         sta OrbRowPtr
         lda #$FD
         sta OrbRowPtr+1
-        jmp OrbSelected
+        bne OrbSelected       ; A is $FD, so this skips the blank-pointer path
 SelectOrbZero:
         lda #$01
         sta OrbRowPtr
@@ -1123,11 +1123,11 @@ AuraRightLimit: dc.b 0,155,148,130
 AuraLeftMasks: dc.b $7F,$3F,$1F,$0F
         ORG $F7A8
 K1NeutralBytes:
-        dc.b $4C,$64,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$44,$38,$00
+        dc.b $4C,$64,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
 K1WarningBytes:
-        dc.b $4C,$64,$24,$34,$5C,$DC,$DC,$DC,$DE,$FF,$7D,$39,$7D,$45,$45,$39,$00
+        dc.b $4C,$64,$24,$34,$5C,$DC,$DC,$DC,$DE,$FF,$7D,$39,$7D,$45,$7D,$39,$00
 K1StrikeBytes:
-        dc.b $4C,$64,$24,$34,$5C,$DC,$DF,$DF,$DC,$FC,$7C,$38,$7C,$44,$44,$38,$00
+        dc.b $4C,$64,$24,$34,$5C,$DC,$DF,$DF,$DC,$FC,$7C,$38,$7C,$44,$7C,$38,$00
 R1NeutralBytes:
         dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
 R1DrawBytes:
@@ -1135,7 +1135,7 @@ R1DrawBytes:
 R1ReleaseBytes:
         dc.b $CC,$48,$48,$28,$32,$71,$71,$7F,$71,$71,$71,$32,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
 K1WalkBBytes:
-        dc.b $68,$2C,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$44,$38,$00
+        dc.b $68,$2C,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
         ORG $F820
 WorldPFIndex:
         ds 2,0

@@ -1,0 +1,5 @@
+# ROM DEVELOPMENT VII — knockback candidate
+DEVELOPER_OBSERVED; no release, merge or independent verification. ROM F6 NTSC 16384 bytes, SHA-256 1acd9669722eaccf714266d09b72195da9e2dbf77cd1637945e4ad66db6c4531. Base F1 restore 761785123fbbef07a020fd68297af9a05e1be05e. Migrated local A-D SHA 75d4eaf2474ee1da9a7b71495f529d4a7e0620c2de5b060c23d45cba579ed0d2 preserved in package. Both knights receive nonlethal hit knockback 4/8/12 cardinal, 3/6/9 diagonal, swept collision; original B2 masks restored. 54/54 directed nonlethal hits; 396/396 combat, 219/219 applicable orb, 38/38 unoccluded pixel checks; final 48/48 synthetic raster frames 262. First variant 47/48, one 263, corrected. Natural 7200-frame capture reached stage 6/L2, game over frame 4391; no natural L3. Optical visor stability and full timing remain unproven. No further balance changes.
+Drive ROM https://drive.google.com/file/d/1wfLRwcdLJGrF-Ieu1GaMTq7FgJUkt5IC/view
+Video https://drive.google.com/file/d/1sUcYAbcqDHlkrBY6HKbHfMmK_XZXjgzk/view
+Package https://drive.google.com/file/d/1U7c7UJSl_n5MamH0Q3IGmi62Bph1SC4q/view
