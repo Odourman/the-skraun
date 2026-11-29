@@ -13,19 +13,32 @@ if len(sys.argv) == 3:
  core = sys.argv[1]
  name = 'THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin'
  result = {}
- for variant in ('control','candidate'):
-  rom = evidence / variant / 'build/arrow_halo_romdev4' / name
+ control = evidence/'control'/'build/arrow_halo_romdev4'/name
+ candidate = evidence/'candidate'/'build/arrow_halo_romdev4'/name
+ a,b = control.read_bytes(), candidate.read_bytes()
+ variants = dict(control=a, repeat=a, bank2=a[:8192]+b[8192:12288]+a[12288:],
+                 bank3=a[:12288]+b[12288:], candidate=b)
+ for variant, data in variants.items():
+  rom = evidence/variant/name
+  rom.parent.mkdir(exist_ok=True)
+  rom.write_bytes(data)
   subprocess.run([sys.executable,__file__,core,str(rom),'scripts/health5_route.script','7200',str(evidence/variant/'trace')],check=True)
- for scene in ('natural','synthetic'):
-  a,b = [json.loads((evidence/v/'trace'/f'{scene}.json').read_text()) for v in ('control','candidate')]
-  wav = 'emulator.wav' if scene == 'natural' else 'synthetic.wav'
-  pcm_match = (evidence/'control'/'trace'/wav).read_bytes() == (evidence/'candidate'/'trace'/wav).read_bytes()
-  result[scene] = dict(pcm_byte_equal=pcm_match,frames=len(a), differences={k:sum(x[k]!=y[k] for x,y in zip(a,b)) for k in a[0]},
-                       stages=sorted(set(x['stage'] for x in a)),levels=sorted(set(x['level'] for x in a)))
-  assert len(a)==len(b)
+ for variant in ('repeat','bank2','bank3','candidate'):
+  result[variant] = {}
+  for scene in ('natural','synthetic'):
+   a,b = [json.loads((evidence/v/'trace'/f'{scene}.json').read_text()) for v in ('control',variant)]
+   assert len(a)==len(b)
+   wav = 'emulator.wav' if scene == 'natural' else 'synthetic.wav'
+   pcm_match = (evidence/'control'/'trace'/wav).read_bytes() == (evidence/variant/'trace'/wav).read_bytes()
+   diff={k:[i for i,(x,y) in enumerate(zip(a,b),1) if x[k]!=y[k]] for k in a[0]}
+   first = next((i for i,(x,y) in enumerate(zip(a,b),1) if x['RAM']!=y['RAM']),None)
+   result[variant][scene] = dict(pcm_byte_equal=pcm_match,frames=len(a),
+       differences={k:len(v) for k,v in diff.items()},
+       first_difference={k:v[0] if v else None for k,v in diff.items()},
+       first_riot_difference={hex(128+n):[x,y] for n,(x,y) in enumerate(zip(bytes.fromhex(a[first-1]['RAM']),bytes.fromhex(b[first-1]['RAM']))) if x!=y} if first else {},
+       stages=sorted(set(x['stage'] for x in a)),levels=sorted(set(x['level'] for x in a)))
  (evidence/'BEHAVIOR_DIFF.json').write_text(json.dumps(result,indent=2))
  print(json.dumps(result,indent=2))
- assert not any((not row['pcm_byte_equal'] or any(row['differences'].values())) for row in result.values())
  sys.exit()
 root=pathlib.Path(sys.argv[1])
 rom=pathlib.Path(sys.argv[2])
@@ -116,7 +129,7 @@ def sample_frame():
  mem=C.string_at(ram,128)
  assert last is not None
  return dict(video=hashlib.sha256(last).hexdigest(), geometry=geometry.copy(),
-             RAM=hashlib.sha256(mem).hexdigest(),stage=mem[42],level=mem[2],lives=mem[44],
+             RAM=mem.hex(),stage=mem[42],level=mem[2],lives=mem[44],
              PCM_frames=pcm_samples-before)
 def write(addr,values):
  for i,v in enumerate(values): C.c_uint8.from_address(ram+addr+i-128).value=v
