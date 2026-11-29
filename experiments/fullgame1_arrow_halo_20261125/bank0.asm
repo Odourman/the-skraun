@@ -299,6 +299,7 @@ KnightExists:
         jmp KnockBankEnter
 KnightDefeated:
         lda #0
+        sta K1Rest,x
         sta K1Alive,x
         jmp AwardKnight
 KnightTimer:
@@ -330,10 +331,7 @@ NoKnightHit:
         sta K1Rest,x
         rts
 KnightTryRest:
-        lda K1Rest,x
-        beq KnightReady
-        dec K1Rest,x
-        rts
+        jmp KnightRestDispatch
 KnightReady:
         jsr KnightInRange
         beq KnightChase
@@ -1037,6 +1035,39 @@ EdgeFinish:
         sta RCool
         rts
 
+        ORG $F690
+KnightRestDispatch:
+        lda K1Rest,x
+        bpl ROMVIIOrdinaryRest
+        jmp KnockBankEnter
+ROMVIIOrdinaryRest:
+        bne ROMVIIWaitRest
+        jmp KnightReady
+ROMVIIWaitRest:
+        dec K1Rest,x
+        rts
+
+SelectVisibleActor:
+        lda Level
+        cmp #3
+        bne ROMVIINormalSelect
+        lda HaloFrames
+        beq ROMVIINormalSelect
+        ; L3 uses P1 on odd frames. The next visible actor frame is even.
+        ; Advance the cursor only for a frame where it will show an actor.
+        lda FrameCount
+        and #1
+        bne ROMVIILiveAuraFrame
+        lda DrawSlot
+        cmp #3
+        bcc ROMVIIKeepSlot
+        lda #0
+ROMVIIKeepSlot:
+        rts
+ROMVIILiveAuraFrame:
+        jmp ASRoundRobin
+ROMVIINormalSelect:
+        jmp AdaptiveSelect
         ORG $F6C3
 ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
 AuxiliaryEntryTrampoline:
@@ -1237,7 +1268,7 @@ ChooseP1:
         sta NUSIZ1
         rts
 ChooseLiveP1:
-        jsr AdaptiveSelect
+        jsr SelectVisibleActor
         jsr ExactNeutralPair
         sta DrawSlot
         cmp #1
@@ -1270,6 +1301,7 @@ K1ColorDone:
         lda #170          ; preload P1 for next physical row via VDELP1
         sec
         sbc K1Y
+        and #$FE  ; repeat the original B2 visor sampling parity
         sta EnemyBottom
         rts
 ChooseK2:
@@ -1298,6 +1330,7 @@ K2ColorDone:
         lda #170          ; preload P1 for next physical row via VDELP1
         sec
         sbc K2Y
+        and #$FE  ; repeat the original B2 visor sampling parity
         sta EnemyBottom
         rts
 ChooseRanger:
@@ -1552,13 +1585,13 @@ ASCheckK2Warn:
 ASCheckRanger:
         lda RAlive
         and #1
-        beq ASRoundRobin
+        beq ASCheckKnock
         lda RAlive
         cmp #$10
         bcs ASPickRanger
         lda RDraw
         ora RRelease
-        beq ASRoundRobin
+        beq ASCheckKnock
 ASPickRanger:
         ldx #2
         jmp ASMajority
@@ -1568,6 +1601,15 @@ ASPickK1:
 ASPickK2:
         ldx #1
         jmp ASMajority
+ASCheckKnock:
+        lda K1Rest
+        bpl ASCheckK2Knock
+        lda K2Rest
+        bmi ASBoth
+        jmp ASPickK1
+ASCheckK2Knock:
+        lda K2Rest
+        bmi ASPickK2
 ASBoth:
         jmp ASRoundRobin
 ASMajority:

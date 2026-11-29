@@ -336,131 +336,109 @@ SetNewStage:
         jsr ActorBankEnter
         rts
 
-RangerProxyAI:
-        jmp RangerCombat     ; real Ranger draw/release/arrow offscreen logic, sequential P1
+; HEALTH V: reserved ROM $F2AF..$F379
+KBX = $D0
+KBY = $D1
+KBWarn = $D2
+KBStrike = $D3
+KBRest = $D4
+KBFacing = $D6
+KBDX = $E8
+KBDY = $E9
+KBDir = $EB
+KBNewX = $90
+KBNewY = $91
 
-KnightAI:
-        ; Single P1 training knight X chase; Y remains static at arena 96.
-        ; Sword is logical, warning indicated by changing P1 color.
-        lda SwordWarn
-        beq NoWarning
-        dec SwordWarn
-        lda #$9E
-        sta COLUP1
-        lda SwordWarn
-        bne KnightDone
-        lda #7
-        sta SwordStrike
-        jmp KnightDone
-NoWarning:
-        lda SwordStrike
-        beq NoStrike
-        dec SwordStrike
-        lda #$9E
-        sta COLUP1
-        jsr CloseForSword
-        beq StrikeFinished
-        lda Invulnerable
-        bne StrikeFinished
-        jsr ApplySwordDamage
-StrikeFinished:
-        lda SwordStrike
-        bne KnightDone
-        lda #60
-        sta ArrowError
-        jmp KnightDone
-NoStrike:
-        lda ArrowError
-        beq ReadyKnight
-        dec ArrowError
-        lda #$9E
-        sta COLUP1
-        jmp KnightDone
-ReadyKnight:
-        lda #$9E
-        sta COLUP1
-        jsr CloseForSword
-        beq ChaseKnight
-        lda #24
-        sta SwordWarn
-        ; Hold facing for entire warning and active strike, prevent mid-swing flip.
-        lda KnightX
+        ORG $F2AF
+KnockInit:
+        lda KBWarn,x
+        ora KBStrike,x
+        bne KBLocked
+        lda KBX,x
         cmp PlayerX
-        bcc LockSwordRight
-        lda #8
-        sta KnightDir
-        jmp KnightDone
-LockSwordRight:
-        lda #0
-        sta KnightDir
-        jmp KnightDone
-ChaseKnight:
-        lda FrameCount
-        and #3
-        bne KnightDone
-        lda KnightX
-        cmp PlayerX
-        beq KnightDone
-        bcc KnightChaseRight
-        cmp #31
-        bcc KnightDone
-        dec KnightX
-        jmp KnightDone
-KnightChaseRight:
-        cmp #145
-        bcs KnightDone
-        inc KnightX
-KnightDone:
-        rts
-
-CloseForSword:
-        lda PlayerX
+        bcc KBRight
+        bcs KBLeft
+KBLocked:
+        lda KBFacing,x
+        beq KBRight
+KBLeft:
+        lda #2
+        bne KBOffset
+KBRight:
+        lda #$FF
+KBOffset:
+        clc
+        adc KBX,x
         sec
-        sbc KnightX
-        bcs SwordAbsX
+        sbc PlayerX
+        sta KBDX
+        lda KBY,x
+        sec
+        sbc PlayerY
+        sta KBDY
+        ; Actual hit radii are <128, so signed deltas are unambiguous.
+        lda #0
+        sta KBDir
+        lda KBDX
+        bpl KBXAbs
         eor #$FF
         clc
         adc #1
-SwordAbsX:
-        cmp #14
-        bcs SwordNotClose
-        lda PlayerY
-        sec
-        sbc #96
-        bcs SwordAbsY
+        inc KBDir
+KBXAbs:
+        sta KBDX
+        lda KBDY
+        bpl KBYAbs
         eor #$FF
         clc
         adc #1
-SwordAbsY:
-        cmp #20
-        bcs SwordNotClose
-        ; Only active strike has a directional hitbox.
-        lda SwordStrike
-        beq SwordCloseOK  ; warning trigger only, never deals damage
-        lda KnightDir
-        bne CheckSwordLeft
-        lda PlayerX
-        cmp KnightX
-        bcc SwordNotClose
-        jmp SwordCloseOK
-CheckSwordLeft:
-        lda PlayerX
-        cmp KnightX
-        bcs SwordNotClose
-SwordCloseOK:
-        ; GAMEPLAY-5 C: no sword THROUGH any real solid rectangle.
-        ; Warning remains proximity-only; damage only active strike + unobstructed.
-        lda SwordStrike
-        beq SwordClear
-        jsr SwordLineClear
-        beq SwordNotClose
-SwordClear:
-        lda #1
-        rts
-SwordNotClose:
-        lda #0
-        rts
+        inc KBDir
+        inc KBDir
+KBYAbs:
+        sta KBDY
 
+        ; Packed rest: bit 7 active, bits 6:4 direction, bits 3:0 steps.
+        ; 0/1 right/left, 2/3 down/up, 4..7 diagonal with X/Y sign bits.
+        lda KBDX
+        ora KBDY
+        bne KBClassify
+        lda #0
+        beq KBPack
+KBClassify:
+        lda KBDX
+        lsr
+        cmp KBDY
+        bcs KBInitX
+        lda KBDY
+        lsr
+        cmp KBDX
+        bcs KBInitY
+        lda KBDir
+        ora #4
+        bne KBPack
+KBInitX:
+        lda KBDir
+        and #1
+        bpl KBPack
+KBInitY:
+        lda KBDir
+        lsr
+        ora #2
+KBPack:
+        asl
+        asl
+        asl
+        asl
+        ora #$80
+        ldy Level
+        ora KnockSteps,y
+        sta KBRest,x
+        lda #0
+        sta KBWarn,x
+        sta KBStrike,x
+        jmp KnockBankReturn
+KnockSteps: dc.b 0,6,9,12
+        ORG $F37A
 ApplySwordDamage:
         ; Never hurt player from knight body contact.
         lda #60          ; GAMEPLAY-5 C: ~1s real invulnerability
@@ -585,101 +563,8 @@ RepeatRects:
 
         ORG $F480
 ; GAMEPLAY-4 actual R1 draw/release phases, not three-enemy kernel.
-RangerCombat:
-        ldx Stage
-        lda WorldPFColors,x
-        sta COLUP1          ; world-green Ranger, distinct from blue K1-T
-        lda SwordWarn
-        beq RangerNotDrawing
-        dec SwordWarn
-        bne RangerCombatDone
-        lda #8
-        sta SwordStrike
-        jsr LaunchArrow      ; physical M1 shot on bow release
-        lda #9
-        sta SoundFrames
-        lda #12
-        sta AUDC0
-        lda #20
-        sta AUDF0
-        rts
-RangerNotDrawing:
-        lda SwordStrike
-        beq RangerNotReleased
-        dec SwordStrike
-        bne RangerCombatDone
-        lda #60
-        sta ArrowError
-        rts
-RangerNotReleased:
-        lda ArrowError
-        beq RangerReady
-        dec ArrowError
-        rts
-RangerReady:
-        lda ArrowCool
-        bne RangerFlee
-        lda ArrowDX
-        bne RangerFlee
-        lda #24            ; 0.4s draw, exact R1 draw source mask
-        sta SwordWarn
-        rts
-RangerFlee:
-        lda FrameCount
-        and #7
-        bne RangerCombatDone
-        lda KnightX
-        cmp PlayerX
-        bcs RangerFleeRight
-        cmp #26
-        bcc RangerCombatDone
-        dec KnightX
-        rts
-RangerFleeRight:
-        cmp #134
-        bcs RangerCombatDone
-        inc KnightX
-RangerCombatDone:
-        rts
-
-; Sample player X/Y ONCE on bow release. Arrow has fixed 8-way direction.
-LaunchArrow:
-        lda ArrowDX
-        bne NoArrowSpawn    ; invariant: one M1 arrow maximum
-        lda KnightX
-        sta ArrowX
-        lda #96
-        sta ArrowY
-        lda PlayerX
-        cmp KnightX
-        bcc LaunchLeft
-        lda #1
-        sta ArrowDX
-        jmp LaunchVertical
-LaunchLeft:
-        lda #$FF
-        sta ArrowDX
-LaunchVertical:
-        lda #0
-        sta ArrowDY
-        lda PlayerY
-        cmp #91
-        bcc LaunchUp
-        cmp #101
-        bcc LaunchReady
-        lda #1
-        sta ArrowDY
-        jmp LaunchReady
-LaunchUp:
-        lda #$FF
-        sta ArrowDY
-LaunchReady:
-        lda #180
-        sta ArrowCool     ; cooldown begins at actual release, not at draw
-NoArrowSpawn:
-        rts
-
-; Active projectile update in overscan, never retargets after firing.
+; HEALTH V: reserved ROM $F480..$F518
+        ORG $F519
 UpdateArrow:
         lda ArrowCool
         beq ArrowCooldownDone
@@ -960,111 +845,50 @@ AuraHitWidths:
         dc.b $14,$10,$10,$0C,$0C,$08,$08
 
         ORG $F900
-; Knockback: immediate swept AABB, conservative around full 8x16 body.
-; Tail-entered with X=0/7, existing hit bit set and HP reduced. No stack or
-; persistent bytes. $90/$91 (movement scratch) and E8..EB dead here;
-; ChooseP1 rewrites EnemyBottom, and next VBLANK regenerates TryX/TryY.
-KBX = $D0
-KBY = $D1
-KBWarn = $D2
-KBStrike = $D3
-KBRest = $D4
-KBFacing = $D6
-KBDX = $E8
-KBDY = $E9
-KBMag = $EA
-KBDir = $EB
-KBNewX = $90
-KBNewY = $91
+; Incremental swept knockback. Same two actor slots, no additional RIOT.
 Knockback:
-        lda KBWarn,x
-        ora KBStrike,x
-        bne KBLocked
-        lda KBX,x
-        cmp PlayerX
-        bcc KBRight
-        bcs KBLeft
-KBLocked:
-        lda KBFacing,x
-        beq KBRight
-KBLeft:
-        lda #2
-        bne KBOffset
-KBRight:
-        lda #$FF
-KBOffset:
-        clc
-        adc KBX,x
-        sec
-        sbc PlayerX
-        sta KBDX
-        lda KBY,x
-        sec
-        sbc PlayerY
-        sta KBDY
-        ; Actual hit radii are <128, so signed deltas are unambiguous.
+        lda KBRest,x
+        bmi KnockAdvance
+        jmp KnockInit
+KnockAdvance:
+        pha
+        and #$0F
+        cmp #1
+        bne KBMore
         lda #0
-        sta KBDir
-        lda KBDX
-        bpl KBXAbs
-        eor #$FF
-        clc
-        adc #1
-        inc KBDir
-KBXAbs:
-        sta KBDX
-        lda KBDY
-        bpl KBYAbs
-        eor #$FF
-        clc
-        adc #1
-        inc KBDir
-        inc KBDir
-KBYAbs:
-        sta KBDY
-        ; Choose nearest of 8 directions (2:1 dominance threshold).
-        ldy Level
-        lda KBDistance,y
-        sta KBMag
+        sta KBRest,x
+        beq KBDecode
+KBMore:
+        dec KBRest,x
+KBDecode:
+        pla
+        lsr
+        lsr
+        lsr
+        lsr
+        and #7
+        tay
         lda KBX,x
+        clc
+        adc KnockDX,y
+        cmp #23
+        bcc KBKeepX
+        cmp #144
+        bcc KBSaveX
+KBKeepX:
+        lda KBX,x
+KBSaveX:
         sta KBNewX
         lda KBY,x
-        sta KBNewY
-        lda KBDX
-        ora KBDY
-        beq KBXOnly          ; exact coincident body centre: deterministic right
-        lda KBDX
-        lsr
-        cmp KBDY
-        bcs KBXOnly
-        lda KBDY
-        lsr
-        cmp KBDX
-        bcs KBYOnly
-        lda KBDiagonal,y
-        sta KBMag
-        jsr KBStepX
-        jmp KBYOnly
-KBXOnly:
-        jsr KBStepX
-        jmp KBSweep
-KBYOnly:
-        lda KBDir
-        and #2
-        bne KBUp
-        lda KBY,x
         clc
-        adc KBMag
-        cmp #156
-        bcs KBSweep
-        bcc KBStoreY
-KBUp:
-        lda KBY,x
-        sec
-        sbc KBMag
+        adc KnockDY,y
         cmp #33
-        bcc KBSweep
-KBStoreY:
+        bcc KBKeepY
+        cmp #156
+        bcc KBSaveY
+KBKeepY:
+        lda KBY,x
+KBSaveY:
         sta KBNewY
 KBSweep:
         ; If neither axis moved, don't cancel a strike.
@@ -1143,35 +967,11 @@ KBApply:
         sta KBX,x
         lda KBNewY
         sta KBY,x
-        ; Cancel displaced sword snapshot. No additional stun or invulnerability.
-        lda #0
-        sta KBWarn,x
-        sta KBStrike,x
-        sta KBRest,x
+
 KBExit:
         jmp KnockBankReturn
-KBStepX:
-        lda KBDir
-        and #1
-        bne KBGoLeft
-        lda KBX,x
-        clc
-        adc KBMag
-        cmp #144
-        bcs KBStepXDone
-        bcc KBStoreX
-KBGoLeft:
-        lda KBX,x
-        sec
-        sbc KBMag
-        cmp #23
-        bcc KBStepXDone
-KBStoreX:
-        sta KBNewX
-KBStepXDone:
-        rts
-KBDistance: dc.b 0,4,8,12
-KBDiagonal: dc.b 0,3,6,9
+KnockDX: dc.b 2,-2,0,0,2,-2,2,-2
+KnockDY: dc.b 0,0,2,-2,2,2,-2,-2
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6

@@ -1,0 +1,19 @@
+base hex
+switchReset #0
+frame #3
+switchReset #1
+frame #12
+ram 80 50 58 01
+ram 85 00
+ram 8d 00
+ram 9c 00 00 0c 00
+ram aa 01 01 03 00 00
+ram a1 21 06 ff 01
+ram b2 0f 00 00 08
+ram b8 8b 44 8a 00 00 00 00 00
+ram c0 10 30 06 30 70 90 06 30 10 30 78 a4 70 90 78 a4
+ram d0 4d 58 01 00 00 09 00
+ram d7 52 58 01 00 00 09 08
+ram de 8c 58 00 02 3c 01
+ram e4 00 00 00 01
+ram ec 00 fa 35 b5

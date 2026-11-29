@@ -1,0 +1,49 @@
+name: ROMDEV VII animated knockback checkpoint
+on:
+  push:
+    branches: [experiment/romdev-vii-health-combat-polish-20261129]
+    paths:
+      - 'experiments/fullgame1_arrow_halo_20261125/**'
+      - 'scripts/vii_polish/**'
+      - '.github/workflows/vii-polish.yml'
+  workflow_dispatch:
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y dasm stella xvfb xdotool xauth ffmpeg
+      - name: Build exact PR81 control and candidate with DASM
+        run: |
+          base=57793d6e4acc8385f6b7eb6b6d36914611ffe76a
+          git fetch --depth=1 origin "$base"
+          mkdir -p evidence/{control,candidate}
+          git archive "$base" experiments/fullgame1_arrow_halo_20261125 | tar -x -C evidence/control
+          mkdir -p evidence/candidate/experiments
+          cp -r experiments/fullgame1_arrow_halo_20261125 evidence/candidate/experiments/
+          for v in control candidate; do python3 "evidence/$v/experiments/fullgame1_arrow_halo_20261125/build.py"; done
+          dpkg-query -W dasm stella ffmpeg > evidence/tool_versions.txt
+      - name: Directed Stella raster fixtures
+        continue-on-error: true
+        run: python3 scripts/vii_polish/native.py evidence scripts/vii_polish
+      - name: Stella libretro position and raw-pixel comparison
+        run: |
+          curl -fLsS --retry 2 https://buildbot.libretro.com/nightly/linux/x86_64/latest/stella_libretro.so.zip -o /tmp/vii-core.zip
+          unzip -o /tmp/vii-core.zip -d /tmp
+          sha256sum /tmp/stella_libretro.so > evidence/core_sha256.txt
+          mkdir -p evidence/tools
+          cp /usr/bin/dasm /tmp/stella_libretro.so evidence/tools/
+          for v in control candidate; do
+            rom="evidence/$v/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin"
+            python3 scripts/vii_polish/probe.py /tmp/stella_libretro.so "$rom" scripts/vii_polish/route.script 1 "evidence/$v/probe"
+          done
+      - name: Capture natural input and emulator audio
+        run: |
+          rom=evidence/candidate/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          python3 scripts/vii_polish/capture.py /tmp/stella_libretro.so "$rom" scripts/vii_polish/route.script 7200 evidence/gameplay
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: romdev-vii-polish-evidence
+          path: evidence
