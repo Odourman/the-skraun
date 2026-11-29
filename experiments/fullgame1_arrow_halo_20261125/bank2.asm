@@ -437,7 +437,7 @@ KBPack:
         sta KBWarn,x
         sta KBStrike,x
         jmp KnockBankReturn
-KnockSteps: dc.b 0,4,6,8
+KnockSteps: dc.b 0,6,9,12
         ORG $F37A
 ApplySwordDamage:
         ; Never hurt player from knight body contact.
@@ -970,8 +970,8 @@ KBApply:
 
 KBExit:
         jmp KnockBankReturn
-KnockDX: dc.b 3,-3,0,0,2,-2,2,-2
-KnockDY: dc.b 0,0,3,-3,2,2,-2,-2
+KnockDX: dc.b 2,-2,0,0,2,-2,2,-2
+KnockDY: dc.b 0,0,2,-2,2,2,-2,-2
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
