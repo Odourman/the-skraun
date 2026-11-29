@@ -372,18 +372,18 @@ VisibleDone:
         jsr UpdateAttack
         jsr GameBankEnter ; F8 gameplay tick in overscan ONLY
 OrbXPlaced:
+        lda Level
+        cmp #3
+        bcs SelectOrbZero     ; retain OrbMask for later downlevel, hide it visually on L3
         lda OrbMask
         beq SelectOrbZero
-        lda FrameCount
-        clc
-        adc #1
-        and #2
-        bne SelectOrbZero
+        bit FrameCount        ; OrbMask is $02 here: preserve the same 2-on/2-off blink
+        beq SelectOrbZero
         lda #$0D    ; FD0D + pairs 57..60 selects the eight orb scanlines
         sta OrbRowPtr
         lda #$FD
         sta OrbRowPtr+1
-        jmp OrbSelected
+        bne OrbSelected       ; A is $FD, so this skips the blank-pointer path
 SelectOrbZero:
         lda #$01
         sta OrbRowPtr
@@ -991,7 +991,26 @@ RectRAMLo:
         ORG $F654
 EdgeBottomMask:
         dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38
-        ds 16,0
+; AttackState bits 2-6 count the full attack interval in four-frame units.
+; HaloFrames remains the exact active window used by rendering and hit logic.
+AttackCooldownTick:
+        lda AttackState
+        and #$7C
+        beq CooldownTickDone
+        lda AttackState
+        sec
+        sbc #4
+        sta AttackState
+CooldownTickDone:
+        rts
+AttackRadiusImpl:
+        ldx Level
+        lda RadiusTable,x
+        sta HaloRadius
+        rts
+AttackCooldownTotal:
+        dc.b 0,72,96,120       ; 12 active + 6/12/18 recovery frames
+        ds $F680-*,0
         ORG $F680
 GameBankEnter:
         lda $FFF8         ; F8: switch to bank 0 on read
@@ -1261,6 +1280,7 @@ M0PositionLoop:
         ORG $F9B2
 UpdateAttack:
         ; The release latch follows hardware even during RESET or loss.
+        jsr AttackCooldownTick
         lda HaloFrames
         beq ReadFire
         dec HaloFrames
@@ -1280,14 +1300,13 @@ FirePressed:
         lda Lives
         beq AttackRadius
         lda AttackState
-        and #$80
-        beq FreshAttack
-        lda #0
-        sta AttackState       ; the start press is consumed by the latch
-        sta ScoreTop
-        beq AttackRadius
+        bmi StartWaitPress
+        and #$7C
+        bne AttackRadius
 FreshAttack:
-        sta AttackState       ; clear both tags even while the last halo shows
+        ldx Level
+        lda AttackCooldownTotal,x
+        sta AttackState
         lda #12
         sta HaloFrames
         ldx Level
@@ -1295,11 +1314,13 @@ FreshAttack:
         cmp SoundFrames
         bcc AttackRadius
         sta SoundFrames
+        bne AttackRadius       ; all level halo cues are nonzero
+StartWaitPress:
+        lda #0
+        sta AttackState       ; the start press is consumed by the latch
+        sta ScoreTop
 AttackRadius:
-        ldx Level
-        lda RadiusTable,x
-        sta HaloRadius
-        rts
+        jmp AttackRadiusImpl
 
         ORG $FA00
 PlayPF1:

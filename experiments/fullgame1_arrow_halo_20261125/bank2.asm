@@ -4,9 +4,8 @@
 ; GAMEPLAY-3 K1-T/R1 experimental native P1, preserving GAMEPLAY-2 sequential playable loop.
 ; Warning/strike knight armor remains light blue; mask switching in bank1.
 ; GAMEPLAY-2: F8 bank0 stage-cycle/score/lives executable, from frozen GAMEPLAY-1
-; GAMEPLAY-1 experimental F8 BANK 0. New gameplay state, no production claim.
-; F8 bank 1 is the exact PLAY1-H visible kernel lineage.
-; THIS IS NOT A THREE-VISIBLE-ENEMY RENDERER OR 8 FINAL ARENAS.
+; F6 GAMEPLAY-1 bank code. F8 bank 1 remains the PLAY1-H visible kernel lineage.
+; A-D uses the existing two knight slots and one shared-P1 Ranger at once.
         processor 6502
 COLUP1      = $07
 COLUPF      = $08
@@ -54,7 +53,7 @@ SoundFrames = $BF ; unused former BonusCount moved, preserving all collision byt
 ; $B8,$B9 reused for in-flight arrow, obsolete unrendered RangerX/Y bookkeeping removed
 OrbX        = $BA
 OrbDirty    = $BB
-BonusLo     = $BC  ; points since last 2,000-point extra life
+BonusLo     = $BC  ; points since last 20,000-point extra life
 BonusHi     = $BD
 StagePause  = $BE  ; 24f real transition delay on stage clear
 ScratchY    = $EB
@@ -233,96 +232,48 @@ InitializeGame:
         rts
 
 SetWaveTarget:
-        ; Diagnostic sequential dummy count = knights + ranger slot.
-        ; Does NOT mean multiple physical enemies are implemented.
-        lda Stage
-        cmp #5
-        bcc BeforeDream
-        cmp #7
-        bcc DreamCount
-        lda #5
-        sta KillsNeed
-        rts
-BeforeDream:
-        lda #3
-        sta KillsNeed
-        rts
-DreamCount:
-        lda #4
-        sta KillsNeed
-        rts
-
-TargetEliminated:
-        lda ArrowMinor
-        bne TargetDeadWait
-        ; Two sequential 100-point P1 knight proxies, final ranger
-        ; proxy of each stage awards 250. Not simultaneous opponents.
-        lda StageKills
-        clc
-        adc #1
-        cmp KillsNeed
-        beq AwardRanger
-        ldx #100
-        jmp AwardReady
-AwardRanger:
-        ldx #250
-AwardReady:
-        txa
-        clc
-        adc ScoreLo
-        sta ScoreLo
-        lda ScoreHi
-        adc #0
-        sta ScoreHi
-        txa
-        clc
-        adc BonusLo
-        sta BonusLo
-        lda BonusHi
-        adc #0
-        sta BonusHi
-        lda BonusHi
-        cmp #$07
-        bcc NoBonus
-        bne BonusEarned
-        lda BonusLo
-        cmp #$D0
-        bcc NoBonus
-BonusEarned:
+        ; Build total kill quota and stage-start reserve counts. B6/B7 are
+        ; temporary until ActorInitialize copies them; LabInitFinish restores
+        ; the visible-kernel pointer before rendering resumes.
+        ldx Stage
+        dex
+        lda WaveKnightBase,x
         sec
-        lda BonusLo
-        sbc #$D0
-        sta BonusLo
-        lda BonusHi
-        sbc #$07
-        sta BonusHi
-        inc Lives
-NoBonus:
-        inc StageKills
-        lda #13
-        sta SoundFrames
-        lda #4
-        sta AUDC0
-        lda #16
-        sta AUDF0
-        lda StageKills
-        cmp KillsNeed
-        bcc MoreTargets
-        lda #120         ; GAMEPLAY-5 C: ~2s stage visit transition
-        sta StagePause       ; no respawn before stage clear
-        jmp TargetDeadWait
-MoreTargets:
-        lda #1
-        lda #125
-        sta KnightX
-        lda #0
-        sta SwordWarn
-        sta SwordStrike
-        sta ArrowError
-        lda #$9E
-        sta COLUP1
-TargetDeadWait:
+        sbc #2
+        sta $B6
+        lda WaveRangerBase,x
+        sec
+        sbc #1
+        sta $B7
+        lda StageDir
+        and #$60
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        tay
+        lda WaveKnightTier,y
+        clc
+        adc $B6
+        sta $B6
+        lda WaveRangerTier,y
+        clc
+        adc $B7
+        sta $B7
+        lda WaveTotal,x
+        sta KillsNeed
+        lda WaveTierBonus,y
+        clc
+        adc KillsNeed
+        sta KillsNeed
         rts
+WaveTotal:     dc.b 5,6,7,9,10,11,13,15
+WaveTierBonus: dc.b 0,3,6
+WaveKnightBase: dc.b 4,5,6,7,8,9,10,12
+WaveRangerBase: dc.b 1,1,1,2,2,2,3,3
+WaveKnightTier: dc.b 0,2,4
+WaveRangerTier: dc.b 0,1,2
 
 NextStage:
         ; Pendulum 1..8..1, no difficulty escalation by cycle.
@@ -738,11 +689,8 @@ ArrowCooldownDone:
         bne ArrowIsActive
         rts
 ArrowIsActive:
-        lda $86
-        and #3
-        bne ArrowMoveThisFrame
-        rts
-ArrowMoveThisFrame:
+        ; A single 6502 pixel step every active frame: 3/4-frame cadence
+        ; in F1 was measured faster than the attempted #1-mask half-rate.
         jsr StepArrow
         lda ArrowX
         cmp #10
@@ -1011,6 +959,223 @@ AuraHitWidths:
         dc.b $1C,$1C,$1C,$1C,$1C,$1C,$1C,$18,$18,$18,$18,$18,$18,$14,$14,$14
         dc.b $14,$10,$10,$0C,$0C,$08,$08
 
+        ORG $F900
+; Knockback: immediate swept AABB, conservative around full 8x16 body.
+; Tail-entered with X=0/7, existing hit bit set and HP reduced. No stack or
+; persistent bytes. $90/$91 (movement scratch) and E8..EB dead here;
+; ChooseP1 rewrites EnemyBottom, and next VBLANK regenerates TryX/TryY.
+KBX = $D0
+KBY = $D1
+KBWarn = $D2
+KBStrike = $D3
+KBRest = $D4
+KBFacing = $D6
+KBDX = $E8
+KBDY = $E9
+KBMag = $EA
+KBDir = $EB
+KBNewX = $90
+KBNewY = $91
+Knockback:
+        lda KBWarn,x
+        ora KBStrike,x
+        bne KBLocked
+        lda KBX,x
+        cmp PlayerX
+        bcc KBRight
+        bcs KBLeft
+KBLocked:
+        lda KBFacing,x
+        beq KBRight
+KBLeft:
+        lda #2
+        bne KBOffset
+KBRight:
+        lda #$FF
+KBOffset:
+        clc
+        adc KBX,x
+        sec
+        sbc PlayerX
+        sta KBDX
+        lda KBY,x
+        sec
+        sbc PlayerY
+        sta KBDY
+        ; Actual hit radii are <128, so signed deltas are unambiguous.
+        lda #0
+        sta KBDir
+        lda KBDX
+        bpl KBXAbs
+        eor #$FF
+        clc
+        adc #1
+        inc KBDir
+KBXAbs:
+        sta KBDX
+        lda KBDY
+        bpl KBYAbs
+        eor #$FF
+        clc
+        adc #1
+        inc KBDir
+        inc KBDir
+KBYAbs:
+        sta KBDY
+        ; Choose nearest of 8 directions (2:1 dominance threshold).
+        ldy Level
+        lda KBDistance,y
+        sta KBMag
+        lda KBX,x
+        sta KBNewX
+        lda KBY,x
+        sta KBNewY
+        lda KBDX
+        ora KBDY
+        beq KBXOnly          ; exact coincident body centre: deterministic right
+        lda KBDX
+        lsr
+        cmp KBDY
+        bcs KBXOnly
+        lda KBDY
+        lsr
+        cmp KBDX
+        bcs KBYOnly
+        lda KBDiagonal,y
+        sta KBMag
+        jsr KBStepX
+        jmp KBYOnly
+KBXOnly:
+        jsr KBStepX
+        jmp KBSweep
+KBYOnly:
+        lda KBDir
+        and #2
+        bne KBUp
+        lda KBY,x
+        clc
+        adc KBMag
+        cmp #156
+        bcs KBSweep
+        bcc KBStoreY
+KBUp:
+        lda KBY,x
+        sec
+        sbc KBMag
+        cmp #33
+        bcc KBSweep
+KBStoreY:
+        sta KBNewY
+KBSweep:
+        ; If neither axis moved, don't cancel a strike.
+        lda KBNewX
+        cmp KBX,x
+        bne KBBounds
+        lda KBNewY
+        cmp KBY,x
+        beq KBExit
+KBBounds:
+        ; Bounding rectangle of entire path, inflated by knight half extents.
+        ; More conservative than diagonal geometry, no wall tunnelling.
+        lda KBNewX
+        cmp KBX,x
+        bcc KBXMinNew
+        lda KBX,x
+        sec
+        sbc #4
+        sta $E8
+        lda KBNewX
+        bcs KBXMax
+KBXMinNew:
+        sec
+        sbc #4
+        sta $E8
+        lda KBX,x
+KBXMax:
+        clc
+        adc #4
+        sta $E9
+        lda KBNewY
+        cmp KBY,x
+        bcc KBYMinNew
+        lda KBY,x
+        sec
+        sbc #8
+        sta $EA
+        lda KBNewY
+        bcs KBYMax
+KBYMinNew:
+        sec
+        sbc #8
+        sta $EA
+        lda KBY,x
+KBYMax:
+        clc
+        adc #8
+        sta $EB
+        ; All eight stages have paired rectangular solids sharing Y bands.
+        ; A legal knight (Y33..155), even swept by 12 clocks, cannot span
+        ; both bands (minimum gap >40). Check only the intersected band.
+        ldy #0
+        lda $EA
+        cmp $C3
+        bcc KBBand
+        lda $EB
+        cmp $CA
+        bcc KBApply
+        ldy #8
+KBBand:
+        lda $E9
+        cmp $C0,y
+        bcc KBApply          ; left of both rectangles
+        cmp $C4,y
+        bcc KBLeftRect
+        lda $E8
+        cmp $C5,y
+        bcc KBExit
+        bcs KBApply
+KBLeftRect:
+        lda $E8
+        cmp $C1,y
+        bcc KBExit
+KBApply:
+        lda KBNewX
+        sta KBX,x
+        lda KBNewY
+        sta KBY,x
+        ; Cancel displaced sword snapshot. No additional stun or invulnerability.
+        lda #0
+        sta KBWarn,x
+        sta KBStrike,x
+        sta KBRest,x
+KBExit:
+        jmp KnockBankReturn
+KBStepX:
+        lda KBDir
+        and #1
+        bne KBGoLeft
+        lda KBX,x
+        clc
+        adc KBMag
+        cmp #144
+        bcs KBStepXDone
+        bcc KBStoreX
+KBGoLeft:
+        lda KBX,x
+        sec
+        sbc KBMag
+        cmp #23
+        bcc KBStepXDone
+KBStoreX:
+        sta KBNewX
+KBStepXDone:
+        rts
+KBDistance: dc.b 0,4,8,12
+KBDiagonal: dc.b 0,3,6,9
+        ORG $FFE0
+KnockBankReturn:
+        lda $FFF6
+        jmp Knockback       ; entry fetched here after bank0 switch
         ORG $FFFC
         dc.w GameBankReset
         dc.w GameBankReset
