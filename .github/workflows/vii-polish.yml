@@ -32,6 +32,8 @@ jobs:
           curl -fLsS --retry 2 https://buildbot.libretro.com/nightly/linux/x86_64/latest/stella_libretro.so.zip -o /tmp/vii-core.zip
           unzip -o /tmp/vii-core.zip -d /tmp
           sha256sum /tmp/stella_libretro.so > evidence/core_sha256.txt
+          mkdir -p evidence/tools
+          cp /usr/bin/dasm /tmp/stella_libretro.so evidence/tools/
           for v in control candidate; do
             rom="evidence/$v/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin"
             python3 scripts/vii_polish/probe.py /tmp/stella_libretro.so "$rom" scripts/vii_polish/route.script 1 "evidence/$v/probe"
