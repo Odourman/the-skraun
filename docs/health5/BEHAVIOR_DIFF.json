@@ -1,0 +1,318 @@
+{
+  "repeat": {
+    "natural": {
+      "pcm_byte_equal": true,
+      "frames": 7200,
+      "differences": {
+        "video": 13,
+        "geometry": 0,
+        "RAM": 101,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": 878,
+        "geometry": null,
+        "RAM": 878,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {
+        "0x81": [
+          100,
+          99
+        ],
+        "0x97": [
+          67,
+          68
+        ],
+        "0xea": [
+          22,
+          21
+        ]
+      },
+      "stages": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "levels": [
+        1,
+        2
+      ]
+    },
+    "synthetic": {
+      "pcm_byte_equal": true,
+      "frames": 48,
+      "differences": {
+        "video": 0,
+        "geometry": 0,
+        "RAM": 0,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": null,
+        "geometry": null,
+        "RAM": null,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {},
+      "stages": [
+        1
+      ],
+      "levels": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "bank2": {
+    "natural": {
+      "pcm_byte_equal": true,
+      "frames": 7200,
+      "differences": {
+        "video": 4,
+        "geometry": 0,
+        "RAM": 4,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": 878,
+        "geometry": null,
+        "RAM": 878,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {
+        "0x81": [
+          100,
+          99
+        ],
+        "0x97": [
+          67,
+          68
+        ],
+        "0xea": [
+          22,
+          21
+        ]
+      },
+      "stages": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "levels": [
+        1,
+        2
+      ]
+    },
+    "synthetic": {
+      "pcm_byte_equal": true,
+      "frames": 48,
+      "differences": {
+        "video": 0,
+        "geometry": 0,
+        "RAM": 0,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": null,
+        "geometry": null,
+        "RAM": null,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {},
+      "stages": [
+        1
+      ],
+      "levels": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "bank3": {
+    "natural": {
+      "pcm_byte_equal": true,
+      "frames": 7200,
+      "differences": {
+        "video": 14,
+        "geometry": 0,
+        "RAM": 101,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": 878,
+        "geometry": null,
+        "RAM": 878,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {
+        "0x81": [
+          100,
+          99
+        ],
+        "0x97": [
+          67,
+          68
+        ],
+        "0xea": [
+          22,
+          21
+        ]
+      },
+      "stages": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "levels": [
+        1,
+        2
+      ]
+    },
+    "synthetic": {
+      "pcm_byte_equal": true,
+      "frames": 48,
+      "differences": {
+        "video": 0,
+        "geometry": 0,
+        "RAM": 0,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": null,
+        "geometry": null,
+        "RAM": null,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {},
+      "stages": [
+        1
+      ],
+      "levels": [
+        1,
+        2,
+        3
+      ]
+    }
+  },
+  "candidate": {
+    "natural": {
+      "pcm_byte_equal": true,
+      "frames": 7200,
+      "differences": {
+        "video": 2,
+        "geometry": 0,
+        "RAM": 2,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": 876,
+        "geometry": null,
+        "RAM": 876,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {
+        "0x81": [
+          101,
+          102
+        ],
+        "0x97": [
+          66,
+          65
+        ],
+        "0xea": [
+          23,
+          24
+        ]
+      },
+      "stages": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "levels": [
+        1,
+        2
+      ]
+    },
+    "synthetic": {
+      "pcm_byte_equal": true,
+      "frames": 48,
+      "differences": {
+        "video": 0,
+        "geometry": 0,
+        "RAM": 0,
+        "stage": 0,
+        "level": 0,
+        "lives": 0,
+        "PCM_frames": 0
+      },
+      "first_difference": {
+        "video": null,
+        "geometry": null,
+        "RAM": null,
+        "stage": null,
+        "level": null,
+        "lives": null,
+        "PCM_frames": null
+      },
+      "first_riot_difference": {},
+      "stages": [
+        1
+      ],
+      "levels": [
+        1,
+        2,
+        3
+      ]
+    }
+  }
+}

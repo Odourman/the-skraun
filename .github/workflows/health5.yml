@@ -1,0 +1,48 @@
+name: HEALTH V PR81 address-stable cleanup
+on:
+  push:
+    paths:
+      - '.github/workflows/health5.yml'
+      - 'scripts/health5_*'
+jobs:
+  builds:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install DASM and native Stella
+        run: sudo apt-get update && sudo apt-get install -y dasm stella xvfb xauth python3-tk xdotool
+      - name: Build native control and candidate
+        run: |
+          set -e
+          mkdir -p h5-evidence/{control,candidate}/experiments
+          for variant in control candidate; do
+            cp -r experiments/fullgame1_arrow_halo_20261125 "h5-evidence/$variant/experiments/"
+          done
+          target=h5-evidence/candidate/experiments/fullgame1_arrow_halo_20261125
+          python3 scripts/health5_prepare.py "$target"
+          for variant in control candidate; do
+            python3 "h5-evidence/$variant/experiments/fullgame1_arrow_halo_20261125/build.py"
+          done
+          name=THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          python3 scripts/health5_compare_rom.py "h5-evidence/control/build/arrow_halo_romdev4/$name" "h5-evidence/candidate/build/arrow_halo_romdev4/$name" | tee h5-evidence/ROM_DIFF.json
+      - name: Model all reset entries and verify returned call frames
+        run: |
+          for variant in control candidate; do
+            python3 scripts/health5_cfg.py "h5-evidence/$variant/build/arrow_halo_romdev4" > "h5-evidence/$variant/STACK_CFG.txt"
+          done
+          diff h5-evidence/{control,candidate}/STACK_CFG.txt
+      - name: Measure native raster fixtures
+        continue-on-error: true
+        run: python3 scripts/health5_native.py h5-evidence scripts
+      - name: Compare raw video, PCM and RIOT state
+        run: |
+          curl -fLsS --retry 2 https://buildbot.libretro.com/nightly/linux/x86_64/latest/stella_libretro.so.zip -o /tmp/health5-core.zip
+          unzip -o /tmp/health5-core.zip -d /tmp
+          sha256sum /tmp/stella_libretro.so | tee h5-evidence/CORE_SHA256.txt
+          python3 scripts/health5_compare.py /tmp/stella_libretro.so h5-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health5-pr81-evidence
+          path: h5-evidence/
