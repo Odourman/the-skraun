@@ -337,6 +337,18 @@ SetNewStage:
         rts
 
 ; HEALTH V: reserved ROM $F2AF..$F379
+KBX = $D0
+KBY = $D1
+KBWarn = $D2
+KBStrike = $D3
+KBRest = $D4
+KBFacing = $D6
+KBDX = $E8
+KBDY = $E9
+KBDir = $EB
+KBNewX = $90
+KBNewY = $91
+
         ORG $F2AF
 KnockInit:
         lda KBWarn,x
