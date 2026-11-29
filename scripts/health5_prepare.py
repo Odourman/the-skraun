@@ -20,7 +20,7 @@ def strip(bank, first, following, before, after):
                     + source[end:])
 
 strip(2, "RangerProxyAI", "ApplySwordDamage:", 0xf2af, 0xf37a)
-strip(3, "EdgeMask4", "        ORG $F3A0", 0xf37d, 0xf3a0)
+strip(2, "RangerCombat", "UpdateArrow:", 0xf480, 0xf519)
 strip(3, "PositionMissile0", "        ORG $F9B2", 0xf9a0, 0xf9b2)
 path = root / "build.py"
 s = path.read_text().replace('EXPECTED = "1acd9669722eaccf714266d09b72195da9e2dbf77cd1637945e4ad66db6c4531"', 'EXPECTED = ""')

@@ -26,6 +26,15 @@ jobs:
           done
           name=THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
           python3 scripts/health5_compare_rom.py "h5-evidence/control/build/arrow_halo_romdev4/$name" "h5-evidence/candidate/build/arrow_halo_romdev4/$name" | tee h5-evidence/ROM_DIFF.json
+      - name: Model all reset entries and verify returned call frames
+        run: |
+          for variant in control candidate; do
+            python3 scripts/health5_cfg.py "h5-evidence/$variant/build/arrow_halo_romdev4" > "h5-evidence/$variant/STACK_CFG.txt"
+          done
+          diff h5-evidence/{control,candidate}/STACK_CFG.txt
+      - name: Measure native raster fixtures
+        continue-on-error: true
+        run: python3 scripts/health5_native.py h5-evidence scripts
       - name: Compare raw video, PCM and RIOT state
         run: |
           curl -fLsS --retry 2 https://buildbot.libretro.com/nightly/linux/x86_64/latest/stella_libretro.so.zip -o /tmp/health5-core.zip
