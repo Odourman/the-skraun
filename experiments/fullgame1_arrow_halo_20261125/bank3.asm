@@ -991,7 +991,26 @@ RectRAMLo:
         ORG $F654
 EdgeBottomMask:
         dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38
-        ds 16,0
+; AttackState bits 2-6 count the full attack interval in four-frame units.
+; HaloFrames remains the exact active window used by rendering and hit logic.
+AttackCooldownTick:
+        lda AttackState
+        and #$7C
+        beq CooldownTickDone
+        lda AttackState
+        sec
+        sbc #4
+        sta AttackState
+CooldownTickDone:
+        rts
+AttackRadiusImpl:
+        ldx Level
+        lda RadiusTable,x
+        sta HaloRadius
+        rts
+AttackCooldownTotal:
+        dc.b 0,72,96,120       ; 12 active + 6/12/18 recovery frames
+        ds $F680-*,0
         ORG $F680
 GameBankEnter:
         lda $FFF8         ; F8: switch to bank 0 on read
@@ -1104,11 +1123,11 @@ AuraRightLimit: dc.b 0,155,148,130
 AuraLeftMasks: dc.b $7F,$3F,$1F,$0F
         ORG $F7A8
 K1NeutralBytes:
-        dc.b $4C,$64,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
+        dc.b $4C,$64,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$44,$38,$00
 K1WarningBytes:
-        dc.b $4C,$64,$24,$34,$5C,$DC,$DC,$DC,$DE,$FF,$7D,$39,$7D,$45,$7D,$39,$00
+        dc.b $4C,$64,$24,$34,$5C,$DC,$DC,$DC,$DE,$FF,$7D,$39,$7D,$45,$45,$39,$00
 K1StrikeBytes:
-        dc.b $4C,$64,$24,$34,$5C,$DC,$DF,$DF,$DC,$FC,$7C,$38,$7C,$44,$7C,$38,$00
+        dc.b $4C,$64,$24,$34,$5C,$DC,$DF,$DF,$DC,$FC,$7C,$38,$7C,$44,$44,$38,$00
 R1NeutralBytes:
         dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
 R1DrawBytes:
@@ -1116,7 +1135,7 @@ R1DrawBytes:
 R1ReleaseBytes:
         dc.b $CC,$48,$48,$28,$32,$71,$71,$7F,$71,$71,$71,$32,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
 K1WalkBBytes:
-        dc.b $68,$2C,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
+        dc.b $68,$2C,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$44,$38,$00
         ORG $F820
 WorldPFIndex:
         ds 2,0
@@ -1261,6 +1280,7 @@ M0PositionLoop:
         ORG $F9B2
 UpdateAttack:
         ; The release latch follows hardware even during RESET or loss.
+        jsr AttackCooldownTick
         lda HaloFrames
         beq ReadFire
         dec HaloFrames
@@ -1280,14 +1300,13 @@ FirePressed:
         lda Lives
         beq AttackRadius
         lda AttackState
-        and #$80
-        beq FreshAttack
-        lda #0
-        sta AttackState       ; the start press is consumed by the latch
-        sta ScoreTop
-        beq AttackRadius
+        bmi StartWaitPress
+        and #$7C
+        bne AttackRadius
 FreshAttack:
-        sta AttackState       ; clear both tags even while the last halo shows
+        ldx Level
+        lda AttackCooldownTotal,x
+        sta AttackState
         lda #12
         sta HaloFrames
         ldx Level
@@ -1295,11 +1314,13 @@ FreshAttack:
         cmp SoundFrames
         bcc AttackRadius
         sta SoundFrames
+        bne AttackRadius       ; all level halo cues are nonzero
+StartWaitPress:
+        lda #0
+        sta AttackState       ; the start press is consumed by the latch
+        sta ScoreTop
 AttackRadius:
-        ldx Level
-        lda RadiusTable,x
-        sta HaloRadius
-        rts
+        jmp AttackRadiusImpl
 
         ORG $FA00
 PlayPF1:

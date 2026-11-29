@@ -323,7 +323,8 @@ AcceptKnightDamage:
 NoKnightHit:
         lda K1Strike,x
         bne KnightReturn
-        lda #24
+        ldy Level
+        lda KnightRestByLevel,y ; shorter rest tracks Skraun power, not a slower player
         sta K1Rest,x
         rts
 KnightTryRest:
@@ -1380,19 +1381,19 @@ ScoreIncreaseDone:
         adc #0
         sta BonusHi
         lda BonusHi
-        cmp #$13
+        cmp #$27             ; 10,000-point threshold ($2710)
         bcc NoExtraLife
         bne ExtraLife
         lda BonusLo
-        cmp #$88
+        cmp #$10
         bcc NoExtraLife
 ExtraLife:
         sec
         lda BonusLo
-        sbc #$88
+        sbc #$10
         sta BonusLo
         lda BonusHi
-        sbc #$13
+        sbc #$27
         sta BonusHi
         lda Lives
         cmp #9
@@ -1431,7 +1432,9 @@ QueuePriorityVoice1:
 RangerColors:
         dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
 RangerCooldowns:
-        dc.b 0,176,176,150,150,126,126,102,102
+        dc.b 0,144,144,120,120,96,96,72,72
+KnightRestByLevel:
+        dc.b 0,18,15,12
 
 ; Eight physically different map layouts: 4 vertical shifts x mirror/repeat
 ; of the established collision/visual source. No claim of final world art.
