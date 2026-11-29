@@ -299,6 +299,7 @@ KnightExists:
         jmp KnockBankEnter
 KnightDefeated:
         lda #0
+        sta K1Rest,x
         sta K1Alive,x
         jmp AwardKnight
 KnightTimer:
@@ -331,6 +332,9 @@ NoKnightHit:
         rts
 KnightTryRest:
         lda K1Rest,x
+        bpl NormalKnightRest
+        jmp KnockBankEnter
+NormalKnightRest:
         beq KnightReady
         dec K1Rest,x
         rts
@@ -1552,13 +1556,13 @@ ASCheckK2Warn:
 ASCheckRanger:
         lda RAlive
         and #1
-        beq ASRoundRobin
+        beq ASCheckKnock
         lda RAlive
         cmp #$10
         bcs ASPickRanger
         lda RDraw
         ora RRelease
-        beq ASRoundRobin
+        beq ASCheckKnock
 ASPickRanger:
         ldx #2
         jmp ASMajority
@@ -1568,6 +1572,15 @@ ASPickK1:
 ASPickK2:
         ldx #1
         jmp ASMajority
+ASCheckKnock:
+        lda K1Rest
+        bpl ASCheckK2Knock
+        lda K2Rest
+        bmi ASBoth
+        jmp ASPickK1
+ASCheckK2Knock:
+        lda K2Rest
+        bmi ASPickK2
 ASBoth:
         jmp ASRoundRobin
 ASMajority:
