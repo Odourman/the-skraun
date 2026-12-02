@@ -390,8 +390,7 @@ KnightStepY:
         lda PlayerY
         cpx #0
         beq KnightTargetReady
-        clc
-        adc #5               ; second knight cuts across the lower shoulder
+        jsr PairTargetY       ; soft target preference, no formation wall
 KnightTargetReady:
         cmp K1Y,x
         beq KnightMovementCheck
@@ -1076,6 +1075,37 @@ AuxiliaryEntryTrampoline:
 AuxiliaryReturn:
         lda $FFF8
 ; The RTS after this address MUST be fetched from F6 bank2 at $F6D3.
+        ORG $F6D3
+; Only bias K2's normal Y step when K1 is neutral, in the player's
+; local shoulder band and a plausible hardware-copy X gap exists.
+; All original collision fallbacks and X pursuit remain in force.
+PairTargetY:
+        lda K1Alive
+        beq PairTargetNormal
+        lda ArrowDX
+        ora K1Warn
+        ora K1Strike
+        bne PairTargetNormal
+        lda K2X
+        sec
+        sbc K1X
+        adc #1               ; tolerance +/- a couple of clocks around 16n
+        and #$0F
+        cmp #4
+        bcs PairTargetNormal
+        lda K1Y
+        sec
+        sbc PlayerY
+        adc #4               ; carry from signed delta: local shoulder only
+        cmp #11
+        bcs PairTargetNormal
+        lda K1Y
+        rts
+PairTargetNormal:
+        lda PlayerY
+        clc
+        adc #5
+        rts
         ORG $F700
 
 RangerTick:

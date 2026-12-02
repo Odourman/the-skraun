@@ -437,7 +437,7 @@ KBPack:
         sta KBWarn,x
         sta KBStrike,x
         jmp KnockBankReturn
-KnockSteps: dc.b 0,6,9,12
+KnockSteps: dc.b 0,8,12,15
         ORG $F37A
 ApplySwordDamage:
         ; Never hurt player from knight body contact.
@@ -851,7 +851,23 @@ Knockback:
         bmi KnockAdvance
         jmp KnockInit
 KnockAdvance:
+        ; Fast first part, then four count units tick on alternating frames.
+        ; Every tail frame moves one colour clock; fast frames move two.
         pha
+        and #$0F
+        cmp #5
+        bcc KBSlow
+        lda #0
+        sta KBNewX
+        beq KBDecrement
+KBSlow:
+        lda #8
+        sta KBNewX
+        lda $8D
+        and #1
+        beq KBDecode
+KBDecrement:
+        lda KBRest,x
         and #$0F
         cmp #1
         bne KBMore
@@ -867,6 +883,7 @@ KBDecode:
         lsr
         lsr
         and #7
+        ora KBNewX
         tay
         lda KBX,x
         clc
@@ -970,8 +987,8 @@ KBApply:
 
 KBExit:
         jmp KnockBankReturn
-KnockDX: dc.b 2,-2,0,0,2,-2,2,-2
-KnockDY: dc.b 0,0,2,-2,2,2,-2,-2
+KnockDX: dc.b 2,-2,0,0,2,-2,2,-2,1,-1,0,0,1,-1,1,-1
+KnockDY: dc.b 0,0,2,-2,2,2,-2,-2,0,0,1,-1,1,1,-1,-1
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
