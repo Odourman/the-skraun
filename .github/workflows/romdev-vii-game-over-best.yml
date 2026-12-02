@@ -1,0 +1,25 @@
+name: ROMDEV VII exact Game Over Best
+on:
+  push:
+    branches: [experiment/romdev-vii-game-over-best-20261202]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact:
+    if: github.ref_name == 'experiment/romdev-vii-game-over-best-20261202' || github.head_ref == 'experiment/romdev-vii-game-over-best-20261202'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - run: python3 experiments/fullgame1_arrow_halo_20261125/build.py
+      - run: |
+          test "$(wc -c < build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin)" = 16384
+          echo "85f1fb7f11925c49f0a7971f2c1e46856650d679711e8140c70ab2106e39f80e  build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skraun-vii-exact-game-over-best
+          path: build/arrow_halo_romdev4/

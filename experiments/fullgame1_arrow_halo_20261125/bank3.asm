@@ -171,14 +171,14 @@ Frame:
         sta TIM64T
         lda SWCHA
         sta JoyState
-        jsr AdvanceFrame
+        jsr FrameDispatch
         inc Phase
         lda Phase
         and #$03
         cmp #3
         bne PhaseGood
         lda Phase
-        and #$C0          ; preserve physical RESET and FIRE latches
+        and #$C4          ; preserve RESET, FIRE and orb dirty bit
         sta Phase
 PhaseGood:
         jsr MovementAllowed
@@ -196,15 +196,16 @@ MotionSkipDead:
         jsr SelectEnemyArt ; offscreen identity/pose, never after GRP1 beam deadline
         jsr HudBankEnter    ; prepare current score and lives after motion
 HaloPointerReady:
+        ldx Level
         lda PlayerX
         sec
-        sbc HalfW
+        sbc WidthHalf,x
         sta RenderX
         lda #177            ; pre-offset P0 bottom; remove SBC #1 in scanline
         sec
         sbc PlayerY
         sec
-        sbc HalfH
+        sbc HeightHalf,x
         sta RenderBottom
         ; Each object RESP and fine-HM register is set on its own WSYNC.
         ; One shared HMOVE after all three positions preserves the same
@@ -580,10 +581,6 @@ Invalid:
 
 UpdateScale:
         ldx Level
-        lda WidthHalf,x
-        sta HalfW
-        lda HeightHalf,x
-        sta HalfH
         lda SpriteHeights,x
         sta SpriteHeight
         lda PlayerSizes,x
@@ -756,7 +753,8 @@ SpriteHeights:
 PlayerSizes:
         dc.b 0,$10,$25,$37 ; M0 gold halo side thickness L1=2px, L2=4px, L3=8px
 RestoreOrbIfVisible:
-        lda OrbDirty
+        lda Phase
+        and #4
         beq OrbRestoreDone
         lda OrbRowPtr+1
         cmp #$FD
@@ -777,7 +775,9 @@ OrbMotionWait:
         bne OrbMotionWait
         lda #0
         sta HMBL
-        sta OrbDirty
+        lda Phase
+        and #$FB
+        sta Phase
 OrbRestoreDone:
         rts
 OrbRestoreSkip:
@@ -842,28 +842,25 @@ OrbDone:
         rts
 
 GateDispatch:
-        lda Lives
-        bne GateAlive
-        lda #0
-        sta $0D
-        sta COLUBK
-        sta CTRLPF
-        sta GRP0
-        sta GRP1
-        sta ENAM0
-        sta ENAM1
-        sta ENABL
-        lda #$0E
-        sta COLUPF
-        jsr HudDraw
-        ldx #185
-DeadScreenLine:
-        sta WSYNC
-        dex
-        bne DeadScreenLine
-        jmp VisibleDone
-GateAlive:
         jmp VisibleGate
+FrameDispatch:
+        lda Lives
+        bne FrameAdvance
+        pla
+        pla ; discard FrameDispatch return, result path owns the frame
+        jsr ResultBankEnter
+        jmp ResultOverscan
+FrameAdvance:
+        jmp AdvanceFrame
+ResultOverscan:
+        lda #2
+        sta VBLANK
+        sta WSYNC
+        lda #33
+        sta TIM64T
+        jsr GameBankEnter
+        jmp OverScanWait
+        ORG $F52F
 
 PositionP1:
         sta WSYNC
@@ -1090,6 +1087,9 @@ EdgeArtBottom:
         sta EnemyRowPtr+1
 EdgeArtDone:
         rts
+        ORG $F6FB
+ResultBankEnter:
+        lda $FFF7
         ORG $F700    ; all four x36 L3 bitmaps fit one ROM page
 PlayL3P0:
         dc.b $06,$06,$C4,$C4,$C4,$64,$64,$3C,$3C,$3C,$3C,$3C

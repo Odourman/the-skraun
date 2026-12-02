@@ -287,6 +287,345 @@ AudioEntryTrampoline:
         ORG $F6EA
 AudioBankReturn:
         lda $FFF8       ; bank2 next fetch $F6ED is an RTS
+
+        ORG $F6FE
+        jmp ResultPrepare
+        ORG $F701
+ResultPrepare:
+        lda #0
+        sta $09 ; COLUBK
+        sta $0A ; CTRLPF
+        sta $04
+        sta $05
+        sta $1D
+        sta $1E
+        sta $1F
+        sta $25 ; VDELP0
+        sta $26 ; VDELP1
+        sta $27 ; VDELBL
+        sta $1B
+        sta $1C
+        sta $1B
+        sta $2B ; HMCLR
+        sta $0D
+        sta $0E
+        sta $0F
+        lda $AA
+        bne ResultReal
+        jmp ResultCold
+ResultReal:
+        jsr ResultRecord
+        ldx #39
+        lda #0
+ResultClear:
+        sta $C0,x
+        dex
+        bpl ResultClear
+        lda $84
+        ldx ScoreHi
+        ldy ScoreLo
+        jsr ResultUnpack
+        lda #0
+        sta $96 ; target row index
+        jsr ResultNumber
+        lda $BB
+        ldx $99
+        ldy $98
+        jsr ResultUnpack
+        lda #5
+        sta $96
+        jsr ResultNumber
+        jsr ResultWait
+        ldx #16
+        jsr ResultBlank
+        lda #$46
+        sta $08
+        ldx #0
+        lda #5
+        ldy #6
+        jsr ResultStatic
+        ldx #13
+        jsr ResultBlank
+        lda #$0E
+        sta $08
+        ldx #5
+        lda #10
+        ldy #4
+        jsr ResultStatic
+        ldx #4
+        jsr ResultBlank
+        lda #$2E
+        sta $08
+        ldx #0
+        lda #5
+        ldy #6
+        jsr ResultDigits
+        ldx #11
+        jsr ResultBlank
+        lda #$0E
+        sta $08
+        ldx #10
+        lda #15
+        ldy #4
+        jsr ResultStatic
+        ldx #4
+        jsr ResultBlank
+        lda #$2E
+        sta $08
+        ldx #5
+        lda #10
+        ldy #6
+        jsr ResultDigits
+        ldx #10
+        jsr ResultBlank
+        jmp ResultExit
+ResultCold:
+        ; Preserve original pre-init frame/phase and sampled FIRE at boot.
+        inc $8D
+        inc $86
+        lda $3C
+        bmi ResultColdReleased
+        lda $86
+        ora #$40
+        sta $86
+ResultColdReleased:
+        jsr ResultWait
+        ldx #193
+        jsr ResultBlank
+ResultExit:
+        lda #0
+        sta $83 ; same dead HUD end-of-frame input scratch as PR85
+        lda #1
+        sta $26 ; normal gameplay expects VDELP1=1
+        jmp HudExitToGraphics
+ResultWait:
+        bit $0285
+        bmi ResultWaitDone
+        lda $0284
+        bne ResultWait
+ResultWaitDone:
+        sta $02
+        lda #0
+        sta $01
+        rts
+ResultRecord:
+        lda $84
+        cmp #50
+        bcs ResultRecordDone
+        cmp $BB
+        bcc ResultRecordDone
+        bne ResultRecordStore
+        lda ScoreHi
+        cmp $99
+        bcc ResultRecordDone
+        bne ResultRecordStore
+        lda ScoreLo
+        cmp $98
+        bcc ResultRecordDone
+        beq ResultRecordDone
+ResultRecordStore:
+        lda $84
+        sta $BB
+        lda ScoreHi
+        sta $99
+        lda ScoreLo
+        sta $98
+ResultRecordDone:
+        rts
+ResultUnpack:
+        ; A is 5*top digit, X/Y packed BCD.
+        pha
+        txa
+        and #15
+        sta $92
+        txa
+        lsr
+        lsr
+        lsr
+        lsr
+        sta $91
+        tya
+        and #15
+        sta $94
+        tya
+        lsr
+        lsr
+        lsr
+        lsr
+        sta $93
+        pla
+        ldx #0
+ResultTopLoop:
+        cmp #5
+        bcc ResultTopDone
+        sbc #5
+        inx
+        bne ResultTopLoop
+ResultTopDone:
+        stx $90
+        rts
+ResultNumber:
+        lda #0
+        sta $95
+ResultNumberRow:
+        ldy $96
+        lda $90
+        clc
+        adc $95
+        tax
+        lda ResultD0_1,x
+        ora $C0,y
+        sta $C0,y
+        lda ResultD0_2,x
+        ora $CA,y
+        sta $CA,y
+        lda $91
+        clc
+        adc $95
+        tax
+        lda ResultD1_2,x
+        ora $CA,y
+        sta $CA,y
+        lda $92
+        clc
+        adc $95
+        tax
+        lda ResultD2_2,x
+        ora $CA,y
+        sta $CA,y
+        lda ResultD2_3,x
+        ora $D4,y
+        sta $D4,y
+        lda $93
+        clc
+        adc $95
+        tax
+        lda ResultD3_3,x
+        ora $D4,y
+        sta $D4,y
+        lda ResultD3_4,x
+        ora $DE,y
+        sta $DE,y
+        lda $94
+        clc
+        adc $95
+        tax
+        lda ResultD4_4,x
+        ora $DE,y
+        sta $DE,y
+        inc $96
+        lda $95
+        clc
+        adc #10
+        sta $95
+        cmp #50
+        bcc ResultNumberRow
+        rts
+        ; all active line loops page-aligned to bound branch/index timing.
+        ORG $F900
+ResultBlank:
+        lda #0
+ResultBlankLoop:
+        sta $02
+        sta $0D
+        sta $0E
+        sta $0F
+        dex
+        bne ResultBlankLoop
+        rts
+ResultStatic:
+        sta $97
+        sty $9A
+ResultStaticLine:
+        sta $02
+        lda ResultS0,x
+        sta $0D
+        lda ResultS1,x
+        sta $0E
+        lda ResultS2,x
+        sta $0F
+        REPEAT 7
+        nop
+        REPEND
+        lda ResultS3,x
+        sta $0D
+        lda ResultS4,x
+        sta $0E
+        lda ResultS5,x
+        sta $0F
+        dey
+        bne ResultStaticLine
+        inx
+        ldy $9A
+        cpx $97
+        bne ResultStaticLine
+        sta $02
+        lda #0
+        sta $0D
+        sta $0E
+        sta $0F
+        rts
+ResultDigits:
+        sta $97
+        sty $9A
+ResultDigitsLine:
+        sta $02
+        lda #0
+        sta $0D
+        lda $C0,x
+        sta $0E
+        lda $CA,x
+        sta $0F
+        REPEAT 8
+        nop
+        REPEND
+        lda $D4,x
+        sta $0D
+        lda $DE,x
+        sta $0E
+        lda #0
+        sta $0F
+        dey
+        bne ResultDigitsLine
+        inx
+        ldy $9A
+        cpx $97
+        bne ResultDigitsLine
+        sta $02
+        lda #0
+        sta $0D
+        sta $0E
+        sta $0F
+        rts
+        ORG $FA00
+ResultS0:
+        dc.b $C0,$40,$40,$40,$C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+ResultS1:
+        dc.b $92,$2B,$BB,$AA,$AA,$03,$02,$03,$00,$03,$00,$00,$00,$00,$00
+ResultS2:
+        dc.b $1D,$05,$0D,$05,$1D,$DD,$44,$45,$45,$DD,$73,$15,$33,$15,$73
+ResultS3:
+        dc.b $C0,$40,$40,$40,$C0,$D0,$50,$D0,$50,$50,$70,$10,$70,$40,$70
+ResultS4:
+        dc.b $AB,$AA,$AB,$AA,$93,$38,$A0,$30,$A0,$B8,$E0,$40,$40,$40,$40
+ResultS5:
+        dc.b $0D,$14,$0C,$14,$15,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+ResultD0_1:
+        dc.b $03,$01,$03,$03,$02,$03,$03,$03,$03,$03,$02,$03,$00,$00,$02,$02,$02,$00,$02,$02,$02,$01,$03,$03,$03,$03,$03,$00,$03,$03,$02,$01,$02,$00,$00,$00,$02,$00,$02,$00,$03,$03,$03,$03,$00,$03,$03,$00,$03,$03
+ResultD0_2:
+        dc.b $01,$00,$01,$01,$01,$01,$01,$01,$01,$01,$01,$00,$01,$01,$01,$00,$00,$01,$01,$01,$01,$00,$01,$01,$01,$01,$01,$01,$01,$01,$01,$00,$00,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01,$01
+ResultD1_2:
+        dc.b $1C,$08,$1C,$1C,$14,$1C,$1C,$1C,$1C,$1C,$14,$0C,$10,$10,$14,$04,$04,$10,$14,$14,$14,$08,$1C,$1C,$1C,$1C,$1C,$10,$1C,$1C,$14,$08,$04,$10,$10,$10,$14,$10,$14,$10,$1C,$1C,$1C,$1C,$10,$1C,$1C,$10,$1C,$1C
+ResultD2_2:
+        dc.b $C0,$80,$C0,$C0,$40,$C0,$C0,$C0,$C0,$C0,$40,$C0,$00,$00,$40,$40,$40,$00,$40,$40,$40,$80,$C0,$C0,$C0,$C0,$C0,$00,$C0,$C0,$40,$80,$40,$00,$00,$00,$40,$00,$40,$00,$C0,$C0,$C0,$C0,$00,$C0,$C0,$00,$C0,$C0
+ResultD2_3:
+        dc.b $10,$00,$10,$10,$10,$10,$10,$10,$10,$10,$10,$00,$10,$10,$10,$00,$00,$10,$10,$10,$10,$00,$10,$10,$10,$10,$10,$10,$10,$10,$10,$00,$00,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10,$10
+ResultD3_3:
+        dc.b $C0,$80,$C0,$C0,$40,$C0,$C0,$C0,$C0,$C0,$40,$C0,$00,$00,$40,$40,$40,$00,$40,$40,$40,$80,$C0,$C0,$C0,$C0,$C0,$00,$C0,$C0,$40,$80,$40,$00,$00,$00,$40,$00,$40,$00,$C0,$C0,$C0,$C0,$00,$C0,$C0,$00,$C0,$C0
+ResultD3_4:
+        dc.b $80,$00,$80,$80,$80,$80,$80,$80,$80,$80,$80,$00,$80,$80,$80,$00,$00,$80,$80,$80,$80,$00,$80,$80,$80,$80,$80,$80,$80,$80,$80,$00,$00,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80
+ResultD4_4:
+        dc.b $38,$10,$38,$38,$28,$38,$38,$38,$38,$38,$28,$30,$08,$08,$28,$20,$20,$08,$28,$28,$28,$10,$38,$38,$38,$38,$38,$08,$38,$38,$28,$10,$20,$08,$08,$08,$28,$08,$28,$08,$38,$38,$38,$38,$08,$38,$38,$08,$38,$38
         ORG $FFE8
 ColdGateway:
         nop
