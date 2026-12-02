@@ -77,6 +77,21 @@ ResetPressed:
         bmi ResetCheckStage
         ora #$80
         sta $86
+        jsr RecordBest
+        lda Lives
+        bne ResetClearStage
+        ; result path does not run UpdateAttack, sample actual held FIRE.
+        lda INPT4
+        bmi ResetFireReleased
+        lda $86
+        ora #$40
+        bne ResetFireStore
+ResetFireReleased:
+        lda $86
+        and #$BF
+ResetFireStore:
+        sta $86
+ResetClearStage:
         lda #0
         sta Stage
 ResetCheckStage:
@@ -84,6 +99,10 @@ ResetCheckStage:
         bne ResetRunning
         jmp GameStartNew
 ResetRunning:
+        lda Lives
+        bne ResetLive
+        jmp GameOverImpl
+ResetLive:
         jmp GameInitialized
 BudgetedSound:
         ; Multi-award, growth and projectile work can consume the last
@@ -200,7 +219,7 @@ InitializeGame:
         lda #$80
         sta AttackState   ; return to FIRE prompt on cold start and RESET
         lda $86
-        and #$C3          ; preserve sampled FIRE through RESET
+        and #$C7          ; preserve sampled FIRE and orb dirty through RESET
         sta $86
         lda #0
         sta ArrowCool
@@ -492,8 +511,9 @@ OrbPlaceLeft:
         lda StageOrbX,x
 OrbPlaceChosen:
         sta OrbX
-        lda #1
-        sta OrbDirty     ; ball repositioned once OFFSCREEN by bank1
+        lda $86
+        ora #4
+        sta $86         ; orb dirty flag in phase bit2
         rts
 
 InstallStageLayout:
@@ -786,6 +806,23 @@ AuraHitOutside:
         rts
         ORG $F780
 GameOverImpl:
+        ; Fresh FIRE after release starts directly, not via a second prompt.
+        lda INPT4
+        bmi ResultReleased
+        bit $86
+        bvs ResultStay
+        lda $86
+        ora #$40
+        sta $86
+        jsr InitializeGame
+        lda #0
+        sta AttackState
+        jmp GameBankReturn
+ResultReleased:
+        lda $86
+        and #$BF
+        sta $86
+ResultStay:
         lda #0
         sta HaloFrames
         sta AttackState
@@ -999,6 +1036,36 @@ KBExit:
 KnockDX: dc.b 3,-3,0,0,2,-2,2,-2,2,-2,0,0,1,-1,1,-1,1,-1,0,0,1,-1,1,-1
 KnockDY: dc.b 0,0,3,-3,2,2,-2,-2,0,0,2,-2,1,1,-1,-1,0,0,1,-1,1,1,-1,-1
 KnockSpeedOffset: dc.b 16,16,16,16,16,8,8,8,8,0,0,0,8,0,8,0
+        ORG $FA40
+; ScoreTop is a glyph offset (0..45); prompt 50 never counts.
+RecordBest:
+        lda Stage
+        beq RecordDone
+        bit AttackState
+        bmi RecordDone
+        lda ScoreTop
+        cmp #50
+        bcs RecordDone
+        cmp $BB
+        bcc RecordDone
+        bne RecordStore
+        lda ScoreHi
+        cmp $99
+        bcc RecordDone
+        bne RecordStore
+        lda ScoreLo
+        cmp $98
+        bcc RecordDone
+        beq RecordDone
+RecordStore:
+        lda ScoreTop
+        sta $BB
+        lda ScoreHi
+        sta $99
+        lda ScoreLo
+        sta $98
+RecordDone:
+        rts
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
