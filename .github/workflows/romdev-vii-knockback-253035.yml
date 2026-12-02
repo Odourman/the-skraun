@@ -1,0 +1,25 @@
+name: ROMDEV VII exact knockback 25-30-35
+on:
+  push:
+    branches: [experiment/romdev-vii-knockback-253035-20261202]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact:
+    if: github.ref_name == 'experiment/romdev-vii-knockback-253035-20261202' || github.head_ref == 'experiment/romdev-vii-knockback-253035-20261202'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - run: python3 experiments/fullgame1_arrow_halo_20261125/build.py
+      - run: |
+          test "$(wc -c < build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin)" = 16384
+          echo "97de4d51c93724f26775d0c95aa888abe9d0f7571e56ababeefed018feb9bae7  build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin" | sha256sum -c -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skraun-vii-exact-knockback-253035
+          path: build/arrow_halo_romdev4/
