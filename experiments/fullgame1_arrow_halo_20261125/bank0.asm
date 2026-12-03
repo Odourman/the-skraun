@@ -1093,26 +1093,26 @@ AuxiliaryReturn:
 ; local shoulder band and a plausible hardware-copy X gap exists.
 ; All original collision fallbacks and X pursuit remain in force.
 PairTargetY:
-        lda K1Alive
+        ; Use the tested lower band only during approach. KnightReady
+        ; still checks the original attack window before calling chase.
+        ldy K1Alive
         beq PairTargetNormal
-        lda ArrowDX
-        ora K1Warn
-        ora K1Strike
-        bne PairTargetNormal
-        lda K2X
+        ldy K2X
+        cpy #90
+        bcc PairTargetNormal
+        tya
         sec
-        sbc K1X
-        adc #1               ; tolerance +/- a couple of clocks around 16n
-        and #$0F
-        cmp #4
-        bcs PairTargetNormal
+        sbc PlayerX
+        clc
+        adc #31
+        cmp #63
+        bcc PairTargetNormal
         lda K1Y
-        sec
-        sbc PlayerY
-        adc #4               ; carry from signed delta: local shoulder only
-        cmp #11
+        cmp PlayerY
         bcs PairTargetNormal
-        lda K1Y
+        adc #24             ; C clear from comparison, planned band + margin
+        cmp K2Y
+        bcc PairTargetNormal
         rts
 PairTargetNormal:
         lda PlayerY
