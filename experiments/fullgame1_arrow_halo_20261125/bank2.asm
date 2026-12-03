@@ -1114,11 +1114,22 @@ P1BudgetCheck:
         lda $D4
         and #$FC
         cmp #$70
-        beq P1PlanEarlyReturn
+        bne XEntryK2
+        ldx #0
+        jsr XEntryPartial
+        bcs P1PlanEarlyReturn
+XEntryK2:
         lda $DB
         and #$FC
         cmp #$70
-        beq P1PlanEarlyReturn
+        bne XEntryChecked
+        ldx #7
+        jsr XEntryPartial
+        bcs P1PlanEarlyReturn
+XEntryChecked:
+        lda $E3
+        cmp #$10
+        bcs P1PlanEarlyReturn
         lda $A7
         cmp #16
         bne P1PlanEarlyReturn
@@ -1264,9 +1275,25 @@ P1RejectArrow:
 P1Geometry:
         lda P1ScratchX
         cmp #90
-        bcc P1Alternate
+        bcs XFAbsoluteX
+        cmp #14
+        bcc XFAlternate
+        lda ArrowDX
+        bne XFAlternate
+        lda $AF             ; primary logical KnightX before overwrite
+        sec
+        sbc P1ScratchX
+        clc
+        adc #8
+        cmp #16             ; -8..7 signed HMP1 displacement
+        bcs XFAlternate
+        bcc XFYGeometry
+XFAbsoluteX:
         cmp #150
-        bcs P1Alternate
+        bcc XFYGeometry
+XFAlternate:
+        jmp P1Alternate
+XFYGeometry:
         lda P1ScratchY
         cmp #$A0
         bcs P1Reject
@@ -1295,6 +1322,8 @@ P1Geometry:
         ; Precompute standard SEC/SBC #15 rough and fine, using the
         ; six-iteration offset of the physical RESP1 transition.
         lda P1ScratchX
+        cmp #90
+        bcc XFRelative
         ldx #0
         sec
         sbc #90
@@ -1309,6 +1338,17 @@ P1Finish:
         asl
         asl
         asl
+        jmp XFStore
+XFRelative:
+        lda $AF
+        sec
+        sbc P1ScratchX
+        asl
+        asl
+        asl
+        asl
+        ldx #$80            ; negative delay selects fine-only handoff
+XFStore:
         sta P1Fine
         stx P1Delay
         lda P1ScratchY
@@ -1332,6 +1372,21 @@ P1Reject:
         sta $90
         jmp PlanP1Return
 
+; Full-mask gate only for admitted entrant; signed top Y is rejected by unsigned bound.
+XEntryPartial:
+        lda $D0,x
+        cmp #3
+        bcc XEntryBad
+        cmp #156
+        bcs XEntryBad
+        lda $D1,x
+        cmp #1
+        bcc XEntryBad
+        cmp #169
+        rts
+XEntryBad:
+        sec
+        rts
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
