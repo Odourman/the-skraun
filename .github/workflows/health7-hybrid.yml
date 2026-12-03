@@ -24,7 +24,7 @@ jobs:
           for name in bank0.bin bank1.bin bank2.bin bank3.bin THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin; do
             cmp "/tmp/first/${name}" "build/arrow_halo_romdev4/${name}"
           done
-          core=$(find /tmp/stella -name stella_libretro.so -print -quit)
+          core=$(find /tmp/stella -name 'stella*_libretro.so' -print -quit)
           test -n "$core"
           python3 scripts/health7/matrix.py "$core" build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin /dev/null 0 evidence
           python3 - <<'PY'
@@ -41,3 +41,21 @@ jobs:
           path: |
             build/arrow_halo_romdev4
             evidence
+  beam-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm build-essential
+          git clone https://github.com/libretro/stella.git /tmp/stella
+          git -C /tmp/stella checkout ba52c43b9eda950eb0c0eec69cda9b17dee8c39b
+          python3 scripts/health6/patch_observer.py /tmp/stella
+          make -C /tmp/stella/src/os/libretro -j3 LTO=
+          mkdir -p observer
+          cp /tmp/stella/src/os/libretro/stella*_libretro.so observer/stella-observer.so
+          cp scripts/health6/patch_observer.py observer/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: health7-stella-observer
+          path: observer
