@@ -1,0 +1,64 @@
+name: ROMDEV IX exact smooth movement
+on:
+  push:
+    branches: [experiment/romdev-ix-smooth-movement-spawn-20261203]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact:
+    if: github.ref_name == 'experiment/romdev-ix-smooth-movement-spawn-20261203' || github.head_ref == 'experiment/romdev-ix-smooth-movement-spawn-20261203'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - run: sudo apt-get update && sudo apt-get install -y dasm
+      - name: Reproduce frozen PR90 and double build
+        run: |
+          set -euxo pipefail
+          src=experiments/fullgame1_arrow_halo_20261125
+          d=build/arrow_halo_romdev4
+          rom=THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          mkdir -p evidence/PR90
+          git archive f3db8035c0db604c86e8ae3a22078b6c8939f17e "$src" | tar -x -C evidence/PR90
+          python3 "evidence/PR90/$src/build.py"
+          python3 "$src/build.py"
+          cp "$d/$rom" "$RUNNER_TEMP/first.bin"
+          python3 "$src/build.py"
+          cmp "$RUNNER_TEMP/first.bin" "$d/$rom"
+          test "$(wc -c < "$d/$rom")" = 16384
+          echo "952f716b03b871055faa0e96d22912ee7d23c3cad872720ccd63d390105bf067  $d/$rom" | sha256sum -c -
+          cmp "evidence/PR90/$d/bank1.bin" "$d/bank1.bin"
+          git rev-parse HEAD > evidence/head.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skraun-ix-exact-smooth-movement
+          path: |
+            build/arrow_halo_romdev4/
+            evidence/
+  gopher:
+    if: github.ref_name == 'experiment/romdev-ix-smooth-movement-spawn-20261203' || github.head_ref == 'experiment/romdev-ix-smooth-movement-spawn-20261203'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm libsdl2-2.0-0 libgl1
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py
+          curl -fsSL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.57.2/gopher2600_linux_amd64 -o "$RUNNER_TEMP/gopher"
+          echo "801c51571271362159558dec09d689172ff829443b2a32893dac3fd5760eb1da  $RUNNER_TEMP/gopher" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/gopher"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/gopher-config"
+          "$RUNNER_TEMP/gopher" regress add -frames 600 -tv NTSC -mapping F6 build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          "$RUNNER_TEMP/gopher" regress run | tee gopher.log
+          grep -q '1 success, 0 fail' gopher.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skraun-ix-gopher
+          path: gopher.log

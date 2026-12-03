@@ -269,6 +269,8 @@ KnightTick:
         bne KnightExists
         rts
 KnightExists:
+        jmp IXEntryGate
+IXKnightCombat:
         lda HaloFrames
         beq KnightTimer
         lda KnightAttackBit,x
@@ -291,6 +293,7 @@ KnightExists:
 KnightDefeated:
         lda #0
         sta K1Rest,x
+        sta K1Facing,x
         sta K1Alive,x
         jmp AwardKnight
 KnightTimer:
@@ -347,19 +350,20 @@ KnightChase:
         txa
         eor FrameCount
         and #7
-        beq KnightReturn
-        cmp #4
-        beq KnightReturn
-        cmp #6
-        beq KnightReturn
-        cmp #1
-        bne KnightMoveStart
+        tay
         lda K1X,x
         cmp PlayerX
-        beq KnightMoveStart
+        beq IXAxisStep
         lda K1Y,x
         cmp PlayerY
-        bne KnightReturn
+        beq IXAxisStep
+        tya
+        and #1
+        beq KnightReturn
+        bne KnightMoveStart
+IXAxisStep:
+        lda IXAxisCadence,y
+        beq KnightReturn
 KnightMoveStart:
         lda K1X,x
         sta ScratchMin
@@ -421,7 +425,7 @@ KnightMovementCheck:
         lda ScratchMax
         sta K1Y,x
 KnightMovementDone:
-        rts
+        jmp IXGaitIfMoved
 KnightRejectX:
         lda ScratchMin
         sta K1X,x
@@ -498,12 +502,15 @@ KnightWithinHalo:
         lda K1Warn,x
         ora K1Strike,x
         bne KnightBodyLocked
+        lda K1Facing,x
+        bmi KnightBodyLocked
         lda K1X,x
         cmp PlayerX
         bcc KnightBodyRight
         bcs KnightBodyLeft
 KnightBodyLocked:
         lda K1Facing,x
+        and #8
         beq KnightBodyRight
 KnightBodyLeft:
         lda #2
@@ -642,6 +649,14 @@ ExactNeutralPair:
         beq PairReject
         lda K2Alive
         beq PairReject
+        lda K1Rest
+        and #$FC
+        cmp #$70
+        beq PairReject
+        lda K2Rest
+        and #$FC
+        cmp #$70
+        beq PairReject
         ldx #0
         lda K2X
         sec
@@ -676,24 +691,6 @@ PairReject:
 
 ; Warning masks share locked facing, fixed tint and identical 16 source rows.
 ; Neutral masks face the player and are only paired when on the same side.
-PairNeutralFacing:
-        lda K2Warn
-        bne PairNeutralDifferent
-        ; Neutral REFP1 is derived from relative player X; require same side.
-        lda K1X
-        cmp PlayerX
-        lda #0
-        rol
-        sta ScratchMin
-        lda K2X
-        cmp PlayerX
-        lda #0
-        rol
-        cmp ScratchMin
-PairNeutralDifferent:
-        rts
-        ds 2,$FF
-
 DuelNear: dc.b 0,12,19,28
 DuelFar: dc.b 0,40,47,96
 DuelHoldRange: dc.b 0,24,29,38
@@ -1085,31 +1082,24 @@ AuxiliaryReturn:
 ; local shoulder band and a plausible hardware-copy X gap exists.
 ; All original collision fallbacks and X pursuit remain in force.
 PairTargetY:
-        ; Use the tested lower band only during approach. KnightReady
-        ; still checks the original attack window before calling chase.
-        ldy K1Alive
-        beq PairTargetNormal
-        ldy K2X
-        cpy #90
-        bcc PairTargetNormal
-        tya
-        sec
-        sbc PlayerX
-        clc
-        adc #31
-        cmp #63
-        bcc PairTargetNormal
-        lda K1Y
-        cmp PlayerY
-        bcs PairTargetNormal
-        adc #24             ; C clear from comparison, planned band + margin
-        cmp K2Y
-        bcc PairTargetNormal
-        rts
-PairTargetNormal:
+        ; Fixed shoulder offset: no abrupt low-flank target switch.
         lda PlayerY
         clc
         adc #5
+        rts
+IXGaitIfMoved:
+        lda K1X,x
+        cmp ScratchMin
+        bne IXGaitStep
+        lda K1Y,x
+        cmp ScratchMax
+        beq IXGaitDone
+IXGaitStep:
+        inc K1Facing,x
+        lda K1Facing,x
+        and #7
+        sta K1Facing,x
+IXGaitDone:
         rts
         ORG $F700
 
@@ -1293,7 +1283,6 @@ ReservePoint:
         lda #0
         sta K1Warn,x
         sta K1Strike,x
-        sta K1Rest,x
         lda KnightAttackBit,x
         eor #$FF
         and AttackState
@@ -1728,46 +1717,88 @@ AuraMinX:
         dc.b 97,97,101,101,101,101,101,101,105,105,105,105
         dc.b 109,109,113,113,117,117,125
 
+IXEntryGate:
+        lda K1Rest,x
+        and #$FC
+        cmp #$70
+        beq IXEntryTick
+        jmp IXKnightCombat
+IXEntryTick:
+        lda K1Rest,x
+        and #3
+        beq IXEnterLeft
+        cmp #1
+        beq IXEnterRight
+        cmp #2
+        beq IXEnterTop
+        dec K1Y,x
+        lda K1Y,x
+        cmp #155
+        bne IXEntryDone
+        beq IXEntryFull
+IXEnterTop:
+        inc K1Y,x
+        lda K1Y,x
+        cmp #33
+        bne IXEntryDone
+        beq IXEntryFull
+IXEnterLeft:
+        inc K1X,x
+        lda K1X,x
+        cmp #23
+        bne IXEntryDone
+        beq IXEntryFull
+IXEnterRight:
+        dec K1X,x
+        lda K1X,x
+        cmp #143
+        bne IXEntryDone
+IXEntryFull:
+        lda #0
+        sta K1Rest,x
+IXEntryDone:
+        jmp IXGaitStep
+IXAxisCadence: dc.b 1,0,1,1,0,1,0,1
         ORG $FC00
 RepositionSurvivors:
-        ; Preserve alive flags, reserves, kills, score and the current orb.
         lda #0
         sta K1Warn
         sta K1Strike
-        sta K1Rest
         sta K2Warn
         sta K2Strike
-        sta K2Rest
-        lda K1Alive
-        beq RespawnCheckK2
-        lda #122
-        sta K1X
-        lda #96
-        sta K1Y
-RespawnCheckK2:
-        lda K2Alive
-        beq RespawnCheckRanger
-        lda #43
-        sta K2X
-        lda #96
-        sta K2Y
-RespawnCheckRanger:
         lda RAlive
+        cmp #$10
+        bcs RespawnActorsDone
         and #1
         beq RespawnActorsDone
-        lda RAlive
-        and #3
-        sta RAlive
         lda #0
         sta RDraw
         sta RRelease
         lda #90
         sta RCool
-        lda #140
-        sta RX
-        lda #88
-        sta RY
 RespawnActorsDone:
+        rts
+
+PairNeutralFacing:
+        lda K2Warn
+        bne PairNeutralDifferent
+        lda K1Facing
+        ora K2Facing
+        bmi PairNeutralDifferent
+        lda K1Facing
+        eor K2Facing
+        and #4
+        bne PairNeutralDifferent
+        lda K1X
+        cmp PlayerX
+        ror
+        sta ScratchMin
+        lda K2X
+        cmp PlayerX
+        ror
+        eor ScratchMin
+        and #$80
+PairNeutralDifferent:
         rts
 
 InitializeAim:
@@ -2261,65 +2292,57 @@ RangerFree:
 SpawnKnight:
         stx ScratchMax
         lda FrameCount
+        lsr
+        lsr
+        eor FrameCount
         eor JoyState
         eor ScratchMax
         eor PlayerX
         eor PlayerY
         eor ScoreLo
+        eor ScoreHi
         eor Stage
-        and #3
-        sta ScratchMin
-        lda #4
-        sta ScratchY
-SpawnKnightTry:
-        ldy ScratchMin
-        lda SpawnKnightX,y
-        ldx ScratchMax
+        and #15
+        tay
+        and #2
+        bne IXSpawnY
+        lda PlayerX
+        bne IXSpawnAxis
+IXSpawnY:
+        lda PlayerY
+IXSpawnAxis:
+        cmp #40
+        bcs IXSpawnFar
+        tya
+        and #1
+        bne IXSpawnSelected
+        beq IXSpawnFlip
+IXSpawnFar:
+        cmp #126
+        bcc IXSpawnSelected
+        tya
+        and #1
+        beq IXSpawnSelected
+IXSpawnFlip:
+        tya
+        eor #1
+        tay
+IXSpawnSelected:
+        lda IXEntryX,y
         sta K1X,x
-        ldy ScratchMin
-        lda SpawnKnightY,y
-        ldx ScratchMax
+        lda IXEntryY,y
         sta K1Y,x
-        jsr KnightBlocked
-        bne SpawnKnightNext
-        lda K1X,x
-        sec
-        sbc PlayerX
-        bcs SpawnKnightAbsX
-        eor #$FF
-        clc
-        adc #1
-SpawnKnightAbsX:
-        cmp #28
-        bcs SpawnKnightReady
-        lda K1Y,x
-        sec
-        sbc PlayerY
-        bcs SpawnKnightAbsY
-        eor #$FF
-        clc
-        adc #1
-SpawnKnightAbsY:
-        cmp #28
-        bcs SpawnKnightReady
-SpawnKnightNext:
-        lda ScratchMin
-        clc
-        adc #1
+        tya
         and #3
-        sta ScratchMin
-        dec ScratchY
-        bne SpawnKnightTry
-        ldx ScratchMax
-        lda #50
-        sta K1X,x
-        lda #145
-        sta K1Y,x
-SpawnKnightReady:
-        ldx ScratchMax
+        ora #$70
+        sta K1Rest,x
+        lda #0
+        sta K1Facing,x
         rts
-SpawnKnightX: dc.b 24,136,80,80
-SpawnKnightY: dc.b 88,88,34,155
+; Side=0 left,1 right,2 top,3 bottom. All lanes are in the common
+; central passage of the eight exact PR90 collision layouts.
+IXEntryX: dc.b 0,159,64,64,0,159,72,72,0,159,80,80,0,159,88,88
+IXEntryY: dc.b 64,64,244,178,76,76,244,178,88,88,244,178,104,104,244,178
 RangerColors: dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
 RangerCooldowns: dc.b 0,72,72,60,60,48,48,36,36
 KnightRestByLevel: dc.b 0,12,9,6

@@ -450,14 +450,30 @@ KBPack:
         asl
         asl
         ora #$80
+        sta KBDir
+        lda KBWarn,x
+        ora KBStrike,x
+        beq KBInitFaceNormal
+        lda KBFacing,x
+        and #8
+        ora KBDir
+        bne KBStoreFacing
+KBInitFaceNormal:
+        lda KBX,x
+        cmp PlayerX
+        lda KBDir
+        bcc KBStoreFacing
+        ora #8
+KBStoreFacing:
+        sta KBFacing,x
         ldy Level
-        ora KnockSteps,y
+        lda KnockSteps,y
         sta KBRest,x
         lda #0
         sta KBWarn,x
         sta KBStrike,x
         jmp KnockBankReturn
-KnockSteps: dc.b 0,11,13,15
+KnockSteps: dc.b 0,$9E,$A4,$AA
         ORG $F37A
 ApplySwordDamage:
         ; Never hurt player from knight body contact.
@@ -893,49 +909,41 @@ Knockback:
         bmi KnockAdvance
         jmp KnockInit
 KnockAdvance:
-        ; Count 11/13/15. Tail moves one clock on both parities.
-        ; At count 5 compensate the one-clock shorter tail when
-        ; the next frame is odd; distance is independent of entry parity.
-        pha
-        and #$0F
+        ; Count down 30/36/42 frames. Direction/facing packed in old facing byte.
+        and #$3F
         tay
-        cmp #5
-        bcc KBSlow
-        lda KnockSpeedOffset,y
-        sta KBNewX
-        cpy #5
-        bne KBDecrement
-        lda $8D
-        and #1
-        bne KBDecrement
-        lda #0
-        sta KBNewX
-        beq KBDecrement
-KBSlow:
-        lda #16
-        sta KBNewX
-        lda $8D
-        and #1
-        beq KBDecode
-KBDecrement:
-        lda KBRest,x
-        and #$0F
-        cmp #1
-        bne KBMore
-        lda #0
-        sta KBRest,x
-        beq KBDecode
-KBMore:
-        dec KBRest,x
-KBDecode:
-        pla
+        lda KBFacing,x
         lsr
         lsr
         lsr
         lsr
         and #7
-        ora KBNewX
-        tay
+        sta KBNewX
+        cmp #4
+        bcs KBDiagonalGate
+        lda KnockPattern-1,y
+        and #1
+        bpl KBStepGate
+KBDiagonalGate:
+        lda KnockPattern-1,y
+        and #2
+KBStepGate:
+        pha
+        dec KBRest,x
+        lda KBRest,x
+        cmp #$80
+        bne KBKeepCount
+        lda #0
+        sta KBRest,x
+        lda KBFacing,x
+        and #8
+        sta KBFacing,x
+KBKeepCount:
+        pla
+        bne KBStepNow
+        jmp KBExit
+KBStepNow:
+        ldy KBNewX
         lda KBX,x
         clc
         adc KnockDX,y
@@ -1038,9 +1046,9 @@ KBApply:
 
 KBExit:
         jmp KnockBankReturn
-KnockDX: dc.b 3,-3,0,0,2,-2,2,-2,2,-2,0,0,1,-1,1,-1,1,-1,0,0,1,-1,1,-1
-KnockDY: dc.b 0,0,3,-3,2,2,-2,-2,0,0,2,-2,1,1,-1,-1,0,0,1,-1,1,1,-1,-1
-KnockSpeedOffset: dc.b 16,16,16,16,16,8,8,8,8,0,0,0,8,0,8,0
+KnockDX: dc.b 1,-1,0,0,1,-1,1,-1
+KnockDY: dc.b 0,0,1,-1,1,1,-1,-1
+KnockPattern: dc.b 0,3,0,3,0,3,0,3,1,3,0,3,1,3,1,3,1,3,1,3,3,3,1,3,3,3,1,3,3,3,1,3,0,3,1,3,1,3,0,3,1,3
         ORG $FA40
 ; ScoreTop is a glyph offset (0..45); prompt 50 never counts.
 RecordBest:
@@ -1092,7 +1100,10 @@ PlanP1:
         lda #0
         sta P1Switch
         bit $0285
-        bmi P1PlanEarlyReturn
+        bpl P1BudgetCheck
+P1PlanEarlyReturn:
+        jmp PlanP1Return
+P1BudgetCheck:
         lda P1Budget
         cmp #13
         bcc P1PlanEarlyReturn
@@ -1100,6 +1111,14 @@ PlanP1:
         bcs P1PlanEarlyReturn
         lda $BE
         bne P1PlanEarlyReturn
+        lda $D4
+        and #$FC
+        cmp #$70
+        beq P1PlanEarlyReturn
+        lda $DB
+        and #$FC
+        cmp #$70
+        beq P1PlanEarlyReturn
         lda $A7
         cmp #16
         bne P1PlanEarlyReturn
@@ -1138,11 +1157,13 @@ P1TryKnight:
         bne P1KnightWarning
         lda $D3,x
         bne P1KnightStrike
-        lda P1ScratchX
-        asl
-        sec
-        sbc P1ScratchY
-        and #8
+        lda $D6,x
+        bpl P1WalkNormal
+        ldy #0
+        beq P1Locked
+P1WalkNormal:
+        lda $D6,x
+        and #4
         beq P1KnightFacing
         lda #3
 P1KnightFacing:
@@ -1167,8 +1188,6 @@ P1Turn:
 P1PoseDone:
         sty P1ScratchPose
         jmp P1Validate
-P1PlanEarlyReturn:
-        jmp PlanP1Return
 P1BadRanger:
         jmp P1Reject
 P1TryRanger:
