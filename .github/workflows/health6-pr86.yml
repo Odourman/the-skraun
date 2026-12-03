@@ -1,0 +1,72 @@
+name: HEALTH VI PR86
+on:
+  push:
+    branches: [experiment/health6-pr86-full-audit-antiflicker-20261203]
+    paths:
+      - experiments/fullgame1_arrow_halo_20261125/**
+      - scripts/health6/**
+      - .github/workflows/health6-pr86.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo apt-get -o Acquire::Retries=3 install -y dasm libsdl2-2.0-0 libgl1
+          python3 -m pip install numpy pillow
+      - name: Native DASM double build and frozen control
+        run: |
+          set -euxo pipefail
+          src=experiments/fullgame1_arrow_halo_20261125
+          mkdir -p evidence/base
+          git archive 75c080251d034d3094de89cbe39a00829f47426a "$src" | tar -x -C evidence/base
+          python3 "evidence/base/$src/build.py"
+          python3 "$src/build.py"
+          d=build/arrow_halo_romdev4
+          rom=THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          cp "$d/$rom" "$RUNNER_TEMP/first.bin"
+          python3 "$src/build.py"
+          cmp "$RUNNER_TEMP/first.bin" "$d/$rom"
+          cp -a "$d" evidence/candidate
+          cmp "evidence/base/$d/bank1.bin" evidence/candidate/bank1.bin
+          git rev-parse HEAD > evidence/head.txt
+      - name: Actual Stella pixels in matched synthetic scenes
+        run: |
+          set -euxo pipefail
+          curl -fsSL --retry 3 https://buildbot.libretro.com/nightly/linux/x86_64/latest/stella_libretro.so.zip -o "$RUNNER_TEMP/core.zip"
+          unzip -qo "$RUNNER_TEMP/core.zip" -d "$RUNNER_TEMP"
+          sha256sum "$RUNNER_TEMP/stella_libretro.so" > evidence/core-sha.txt
+          d=build/arrow_halo_romdev4
+          rom=THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          python3 scripts/health6/pair_fixtures.py "$RUNNER_TEMP/stella_libretro.so" "evidence/base/$d/$rom" scripts/vii_polish/route.script 1 evidence/base-pixels | tee evidence/base.log
+          python3 scripts/health6/pair_fixtures.py "$RUNNER_TEMP/stella_libretro.so" "evidence/candidate/$rom" scripts/vii_polish/route.script 1 evidence/candidate-pixels | tee evidence/candidate.log
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          def pairs(path):
+              return sum(all(k and k['class']=='full' for k in row['knights'])
+                         for scene in json.loads(Path(path).read_text()) for row in scene['rows'])
+          assert pairs('evidence/base-pixels/pair-fixtures.json')==18
+          assert pairs('evidence/candidate-pixels/pair-fixtures.json')==108
+          PY
+      - name: Gopher2600 repeatability
+        run: |
+          set -euxo pipefail
+          curl -fsSL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.55.0/gopher2600_linux_amd64 -o "$RUNNER_TEMP/gopher"
+          chmod +x "$RUNNER_TEMP/gopher"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/gopher-config"
+          "$RUNNER_TEMP/gopher" regress add -frames 180 -tv NTSC -mapping F6 evidence/candidate/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          "$RUNNER_TEMP/gopher" regress run | tee evidence/gopher.log
+          grep -q '1 success, 0 fail' evidence/gopher.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health6-pr86-fixtures
+          path: evidence/

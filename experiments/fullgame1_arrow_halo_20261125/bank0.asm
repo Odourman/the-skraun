@@ -229,10 +229,13 @@ ActorsRunning:
         jmp AuxiliaryReturn
 
 ActorInitialize:
-        ldx #$1F
+        ldx #7
         lda #0
 ClearActorRAM:
         sta $D0,x
+        sta $D8,x
+        sta $E0,x
+        sta $E8,x
         dex
         bpl ClearActorRAM
         lda #3
@@ -263,10 +266,6 @@ ClearActorRAM:
         lda #0
         sta NextSlot
         jmp LabInitFinish
-        nop
-        nop
-        nop
-        nop
 
 Knight1Tick:
         ldx #0
@@ -639,39 +638,18 @@ AuraMaxXLevel12:
 ; spacing match the hardware. Never enable duplicates with an active M1.
 ; Ranger scheduling remains intact; it is never replaced with a copy.
 ExactNeutralPair:
-        pha
+        sta ScratchMax
         lda #$10
         sta NUSIZ1
-        pla
+        lda ScratchMax
         cmp #2
         bcs PairReturn
-        pha
         lda ArrowDX
         bne PairReject
         lda K1Alive
         beq PairReject
         lda K2Alive
         beq PairReject
-        lda K1Warn
-        ora K1Strike
-        ora K2Warn
-        ora K2Strike
-        bne PairReject
-        lda K1Y
-        cmp K2Y
-        bne PairReject
-        ; Neutral REFP1 is derived from relative player X; require same side.
-        lda K1X
-        cmp PlayerX
-        lda #0
-        rol
-        sta ScratchMin
-        lda K2X
-        cmp PlayerX
-        lda #0
-        rol
-        cmp ScratchMin
-        bne PairReject
         ldx #0
         lda K2X
         sec
@@ -692,14 +670,37 @@ PairGap:
         cmp #64
         bne PairReject
 PairAccept:
+        jsr PairSampleY
+        bne PairReject
+        jsr PairCompatiblePose
+        bne PairReject
         sty NUSIZ1
-        pla
         txa
 PairReturn:
         rts
 PairReject:
-        pla
+        lda ScratchMax
         rts
+
+; Warning masks share locked facing, fixed tint and identical 16 source rows.
+; Neutral masks face the player and are only paired when on the same side.
+PairNeutralFacing:
+        lda K2Warn
+        bne PairNeutralDifferent
+        ; Neutral REFP1 is derived from relative player X; require same side.
+        lda K1X
+        cmp PlayerX
+        lda #0
+        rol
+        sta ScratchMin
+        lda K2X
+        cmp PlayerX
+        lda #0
+        rol
+        cmp ScratchMin
+PairNeutralDifferent:
+        rts
+        ds 2,$FF
 
 DuelNear: dc.b 0,12,19,28
 DuelFar: dc.b 0,40,47,96
@@ -1034,6 +1035,18 @@ EdgeFinish:
         sta RCool
         rts
 
+        ORG $F680
+; Equal P1 row origins iff ceil(K1Y/2) == ceil(K2Y/2).
+PairSampleY:
+        lda K1Y
+        lsr
+        adc #0
+        sta ScratchMin
+        lda K2Y
+        lsr
+        adc #0
+        cmp ScratchMin
+        rts
         ORG $F690
 KnightRestDispatch:
         lda K1Rest,x
@@ -1143,6 +1156,24 @@ RangerHaloCheck:
         sta RAlive
         jmp AwardRanger
         ; Keep existing Ranger timing probes and movement entry addresses.
+        ORG $F738
+PairCompatiblePose:
+        lda K1Strike
+        ora K2Strike
+        bne PairPoseDone
+        lda K1Warn
+        beq PairNeitherWarn
+        lda K2Warn
+        beq PairPoseFail
+        lda K1Facing
+        cmp K2Facing
+        rts
+PairNeitherWarn:
+        jmp PairNeutralFacing
+PairPoseFail:
+        lda #1
+PairPoseDone:
+        rts
         ds $F751-*,0
 RangerTimers:
         jmp RangerTactics
@@ -1559,7 +1590,7 @@ RangerCheckTimer:
         lda $0284
         cmp #7
         bcc RangerTimerTooLate
-        cmp #34
+        cmp #35
         bcc RangerFallbackReserve
         lda #0
         sta $0294
