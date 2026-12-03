@@ -261,8 +261,9 @@ SetWaveTarget:
         sbc #2
         sta $B6
         lda WaveRangerBase,x
-        sec
-        sbc #1
+        nop
+        nop
+        nop
         sta $B7
         lda StageDir
         and #$60
@@ -343,7 +344,7 @@ SetNewStage:
         sta PlayerX
         lda #88
         sta PlayerY
-        lda #$9E
+        lda #$0A
         sta COLUP1
         lda #$60          ; stage transition melody
         sta SoundFrames
@@ -1117,7 +1118,10 @@ PlanP1:
         bne P1TryKnight
 P1AfterRanger:
         ldx #0
-        beq P1TryKnight
+        lda $D5
+        bne P1TryKnight
+        ldx #7
+        bne P1TryKnight
 P1TryK1:
         ldx #0
 P1TryKnight:

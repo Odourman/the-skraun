@@ -149,7 +149,7 @@ ClrTIA:
         sta COLUBK
         lda #$11
         sta CTRLPF      ; original 4 mirrored obstacles; 2x BL orb
-        lda #$9E
+        lda #$0A
         sta COLUP1      ; light-blue diagnostic knight byte, NOT final palette
         lda #$10
         sta NUSIZ1      ; 2-pixel physical M1, while P1 stays 1x
@@ -1414,13 +1414,13 @@ SuppressPauseP1:
         sta NUSIZ1
         lda #0
         sta REFP1
-        lda #$9E
+        lda #$0A
         sta COLUP1
 PauseP1Done:
         rts
         ORG $FDF1
 ExtraTint:
-        dc.b $9E,$2E,$46,$9E,0,0,0
+        dc.b $0A,$2E,$46,$0A,0,0,0
         ORG $FE00
 NewHaloSetup:
         lda #16
