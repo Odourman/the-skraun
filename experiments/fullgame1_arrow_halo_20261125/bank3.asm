@@ -1579,12 +1579,13 @@ SwitchP1:
         sta HMP1
         ldy NextDelay
         beq SwitchReset
+        bmi SwitchNoResp
 SwitchDelay:
         dey
         bne SwitchDelay
-        nop
 SwitchReset:
         sta RESP1
+SwitchNoResp:
         lda #0
         dex
         sta WSYNC
@@ -1597,9 +1598,8 @@ SwitchReset:
         sta ENABL
         lda NextBottom
         sta EnemyBottom
-        ldy NextPose
-        sty REFP1
-        tya
+        lda NextPose
+        sta REFP1
         and #7
         tay
         lda ExtraArtLo,y
