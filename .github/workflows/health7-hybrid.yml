@@ -1,0 +1,43 @@
+name: HEALTH VII hybrid F6
+on:
+  push:
+    branches: [experiment/health7-hybrid-multiplexer-20261203]
+    paths: [.github/workflows/health7-hybrid.yml]
+  workflow_dispatch:
+jobs:
+  hybrid:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y dasm build-essential python3-numpy python3-pil
+          git clone https://github.com/libretro/stella.git /tmp/stella
+          git -C /tmp/stella checkout ba52c43b9eda950eb0c0eec69cda9b17dee8c39b
+          make -C /tmp/stella/src/os/libretro -j2 LTO=
+      - run: |
+          set -euo pipefail
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py
+          cp -a build/arrow_halo_romdev4 /tmp/first
+          rm -rf build
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py
+          for name in bank0.bin bank1.bin bank2.bin bank3.bin THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin; do
+            cmp "/tmp/first/${name}" "build/arrow_halo_romdev4/${name}"
+          done
+          core=$(find /tmp/stella -name stella_libretro.so -print -quit)
+          test -n "$core"
+          python3 scripts/health7/matrix.py "$core" build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin /dev/null 0 evidence
+          python3 - <<'PY'
+          import json
+          v=json.load(open('evidence/matrix.json'))
+          gate=[r for r in v if r['level']==2 and r['kind'] in ('halo','arrow')]
+          assert len(gate)==2 and all(r['pair']==120 for r in gate)
+          assert any(r['kind']=='triple' and r['triple']>0 for r in v)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health7-hybrid
+          path: |
+            build/arrow_halo_romdev4
+            evidence
