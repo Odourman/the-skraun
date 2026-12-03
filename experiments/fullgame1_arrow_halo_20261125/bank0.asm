@@ -229,10 +229,13 @@ ActorsRunning:
         jmp AuxiliaryReturn
 
 ActorInitialize:
-        ldx #$1F
+        ldx #7
         lda #0
 ClearActorRAM:
         sta $D0,x
+        sta $D8,x
+        sta $E0,x
+        sta $E8,x
         dex
         bpl ClearActorRAM
         lda #3
@@ -243,14 +246,6 @@ ClearActorRAM:
         jsr SpawnKnight
         lda #3
         sta K2Alive
-        lda #140       ; Ranger enters away from P0, no point-blank arrow
-        sta RX
-        lda #88        ; accessible open center-right corridor in all 8 worlds
-        sta RY
-        lda #1
-        sta RAlive
-        lda #36
-        sta RCool
         lda $B6                 ; stage setup's remaining knight quota
         sta Reserves
         lda $B7                 ; pack future Rangers into the high nibble
@@ -263,10 +258,6 @@ ClearActorRAM:
         lda #0
         sta NextSlot
         jmp LabInitFinish
-        nop
-        nop
-        nop
-        nop
 
 Knight1Tick:
         ldx #0
@@ -639,39 +630,18 @@ AuraMaxXLevel12:
 ; spacing match the hardware. Never enable duplicates with an active M1.
 ; Ranger scheduling remains intact; it is never replaced with a copy.
 ExactNeutralPair:
-        pha
+        sta ScratchMax
         lda #$10
         sta NUSIZ1
-        pla
+        lda ScratchMax
         cmp #2
         bcs PairReturn
-        pha
         lda ArrowDX
         bne PairReject
         lda K1Alive
         beq PairReject
         lda K2Alive
         beq PairReject
-        lda K1Warn
-        ora K1Strike
-        ora K2Warn
-        ora K2Strike
-        bne PairReject
-        lda K1Y
-        cmp K2Y
-        bne PairReject
-        ; Neutral REFP1 is derived from relative player X; require same side.
-        lda K1X
-        cmp PlayerX
-        lda #0
-        rol
-        sta ScratchMin
-        lda K2X
-        cmp PlayerX
-        lda #0
-        rol
-        cmp ScratchMin
-        bne PairReject
         ldx #0
         lda K2X
         sec
@@ -692,14 +662,37 @@ PairGap:
         cmp #64
         bne PairReject
 PairAccept:
+        jsr PairSampleY
+        bne PairReject
+        jsr PairCompatiblePose
+        bne PairReject
         sty NUSIZ1
-        pla
         txa
 PairReturn:
         rts
 PairReject:
-        pla
+        lda ScratchMax
         rts
+
+; Warning masks share locked facing, fixed tint and identical 16 source rows.
+; Neutral masks face the player and are only paired when on the same side.
+PairNeutralFacing:
+        lda K2Warn
+        bne PairNeutralDifferent
+        ; Neutral REFP1 is derived from relative player X; require same side.
+        lda K1X
+        cmp PlayerX
+        lda #0
+        rol
+        sta ScratchMin
+        lda K2X
+        cmp PlayerX
+        lda #0
+        rol
+        cmp ScratchMin
+PairNeutralDifferent:
+        rts
+        ds 2,$FF
 
 DuelNear: dc.b 0,12,19,28
 DuelFar: dc.b 0,40,47,96
@@ -1034,6 +1027,18 @@ EdgeFinish:
         sta RCool
         rts
 
+        ORG $F680
+; Equal P1 row origins iff ceil(K1Y/2) == ceil(K2Y/2).
+PairSampleY:
+        lda K1Y
+        lsr
+        adc #0
+        sta ScratchMin
+        lda K2Y
+        lsr
+        adc #0
+        cmp ScratchMin
+        rts
         ORG $F690
 KnightRestDispatch:
         lda K1Rest,x
@@ -1080,26 +1085,26 @@ AuxiliaryReturn:
 ; local shoulder band and a plausible hardware-copy X gap exists.
 ; All original collision fallbacks and X pursuit remain in force.
 PairTargetY:
-        lda K1Alive
+        ; Use the tested lower band only during approach. KnightReady
+        ; still checks the original attack window before calling chase.
+        ldy K1Alive
         beq PairTargetNormal
-        lda ArrowDX
-        ora K1Warn
-        ora K1Strike
-        bne PairTargetNormal
-        lda K2X
+        ldy K2X
+        cpy #90
+        bcc PairTargetNormal
+        tya
         sec
-        sbc K1X
-        adc #1               ; tolerance +/- a couple of clocks around 16n
-        and #$0F
-        cmp #4
-        bcs PairTargetNormal
+        sbc PlayerX
+        clc
+        adc #31
+        cmp #63
+        bcc PairTargetNormal
         lda K1Y
-        sec
-        sbc PlayerY
-        adc #4               ; carry from signed delta: local shoulder only
-        cmp #11
+        cmp PlayerY
         bcs PairTargetNormal
-        lda K1Y
+        adc #24             ; C clear from comparison, planned band + margin
+        cmp K2Y
+        bcc PairTargetNormal
         rts
 PairTargetNormal:
         lda PlayerY
@@ -1143,6 +1148,24 @@ RangerHaloCheck:
         sta RAlive
         jmp AwardRanger
         ; Keep existing Ranger timing probes and movement entry addresses.
+        ORG $F738
+PairCompatiblePose:
+        lda K1Strike
+        ora K2Strike
+        bne PairPoseDone
+        lda K1Warn
+        beq PairNeitherWarn
+        lda K2Warn
+        beq PairPoseFail
+        lda K1Facing
+        cmp K2Facing
+        rts
+PairNeitherWarn:
+        jmp PairNeutralFacing
+PairPoseFail:
+        lda #1
+PairPoseDone:
+        rts
         ds $F751-*,0
 RangerTimers:
         jmp RangerTactics
@@ -1215,22 +1238,51 @@ SpawnDone:
 
 ReserveTick:
         lda Reserves
-        and #$0F
-        beq ReserveDone
-        ; Low nibble is the exact unseen knight quota.
+        bne ReserveCapacity
+        rts
+ReserveCapacity:
         lda K1Alive
-        beq ReserveSlotOpen
+        beq ReserveCheckR
         lda K2Alive
-        bne ReserveOccupied
+        bne ReserveFull
+        beq ReserveCheckAway
+ReserveCheckR:
+        lda K2Alive
+        beq ReserveSlotOpen
+ReserveCheckAway:
+        lda RAlive           ; away Ranger still owns its seat
+        beq ReserveSlotOpen
+ReserveFull:
+        lda #0
+        sta ResWait
+        rts
 ReserveSlotOpen:
         lda ResWait
         bne ReserveCountdown
-        lda #28
+        lda #12
         sta ResWait
         rts
 ReserveCountdown:
         dec ResWait
         bne ReserveDone
+        lda RAlive
+        bne ReserveKnight
+        lda Reserves
+        and #$F0
+        beq ReserveKnight
+        lda Reserves
+        and #$0F
+        beq ReserveRangerJump
+        lda StageKills
+        and #1
+        bne ReserveRangerJump
+        beq ReserveKnight
+ReserveRangerJump:
+        jmp ReserveRanger
+ReserveKnight:
+        lda Reserves
+        and #$0F
+        beq ReserveDone
         ldx #0
         lda K1Alive
         beq ReservePoint
@@ -1325,7 +1377,7 @@ K1WarnTint:
         lda #$2E       ; stable golden 24f sword telegraph
         bne K1ColorDone
 K1NeutralTint:
-        lda #$9E       ; original light-blue armour
+        lda #$0A       ; original light-blue armour
 K1ColorDone:
         sta COLUP1
         lda #170          ; preload P1 for next physical row via VDELP1
@@ -1354,7 +1406,7 @@ K2WarnTint:
         lda #$2E       ; stable golden 24f sword telegraph
         bne K2ColorDone
 K2NeutralTint:
-        lda #$9E       ; original light-blue armour
+        lda #$0A       ; original light-blue armour
 K2ColorDone:
         sta COLUP1
         lda #170          ; preload P1 for next physical row via VDELP1
@@ -1400,21 +1452,24 @@ AwardRanger:
         lda #0
         sta ArrowDX
         sta ArrowDY
-        lda Reserves
-        and #$F0
-        beq AwardRangerNoReserve
+        sta RDraw
+        sta RRelease
+        sta ResWait
+        jmp AwardRangerNoReserve
+ReserveRanger:
         lda Reserves
         sec
         sbc #$10
         sta Reserves
         lda #2
         sta RAlive
-        lda #12
+        lda #1
         sta RCool
+        lda #4
+        sta RRelease
         lda #0
         sta RDraw
-        sta RRelease
-        sta ResWait
+        rts
 AwardRangerNoReserve:
         ldx #250
         lda #$50
@@ -1559,7 +1614,7 @@ RangerCheckTimer:
         lda $0284
         cmp #7
         bcc RangerTimerTooLate
-        cmp #34
+        cmp #35
         bcc RangerFallbackReserve
         lda #0
         sta $0294
@@ -1578,90 +1633,13 @@ RangerOnlyEnemy:
         cmp KillsNeed
         rts
 
-        ORG $FA80
+        ; compacted two-seat scheduler follows reserve queue
 ; Display only. Single urgent threat gets two frames in each three.
 ; Equal threats use the same cyclic live-actor cursor as peaceful frames.
 ; Damage still checks the previously displayed active strike.
 AdaptiveSelect:
-        lda K1Alive
-        beq ASCheckK2Strike
-        lda K1Strike
-        beq ASCheckK2Strike
-        lda K2Alive
-        beq ASPickK1
-        lda K2Strike
-        bne ASBoth
-        jmp ASPickK1
-ASCheckK2Strike:
-        lda K2Alive
-        beq ASCheckK1Warn
-        lda K2Strike
-        bne ASPickK2
-ASCheckK1Warn:
-        lda K1Alive
-        beq ASCheckK2Warn
-        lda K1Warn
-        beq ASCheckK2Warn
-        lda K2Alive
-        beq ASPickK1
-        lda K2Warn
-        bne ASBoth
-        jmp ASPickK1
-ASCheckK2Warn:
-        lda K2Alive
-        beq ASCheckRanger
-        lda K2Warn
-        bne ASPickK2
-ASCheckRanger:
-        lda RAlive
-        and #1
-        beq ASCheckKnock
-        lda RAlive
-        cmp #$10
-        bcs ASPickRanger
-        lda RDraw
-        ora RRelease
-        beq ASCheckKnock
-ASPickRanger:
-        ldx #2
-        jmp ASMajority
-ASPickK1:
-        ldx #0
-        jmp ASMajority
-ASPickK2:
-        ldx #1
-        jmp ASMajority
-ASCheckKnock:
-        lda K1Rest
-        bpl ASCheckK2Knock
-        lda K2Rest
-        bmi ASBoth
-        jmp ASPickK1
-ASCheckK2Knock:
-        lda K2Rest
-        bmi ASPickK2
-ASBoth:
+        ; With two admitted actors, round robin is a bounded fair fallback.
         jmp ASRoundRobin
-ASMajority:
-        lda $86           ; two of three frames prioritize the active attack
-        and #3
-        bne ASReturnHigh
-        ; On every third frame deliberately give an *other* living
-        ; character the turn, so a 24-frame telegraph has >=16 frames
-        ; with the warning knight without indefinitely hiding the Ranger.
-        jsr ASRoundRobin
-        sta DrawSlot
-        txa
-        cmp DrawSlot
-        bne ASReturnAlternative
-        jsr ASRoundRobin
-        rts
-ASReturnAlternative:
-        lda DrawSlot
-        rts
-ASReturnHigh:
-        txa
-        rts
 ASRoundRobin:
         ldy #3
 ASRRLoop:

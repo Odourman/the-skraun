@@ -107,6 +107,14 @@ ArrowX      = $B8  ; retired unused Ranger bookkeeping in sequential diagnostic
 ArrowY      = $B9
 OrbX        = $BA
 OrbDirty    = $BB
+; Private between post-movement planning and the end of arena rendering.
+; AF/B0/A5 are the already consumed selection mailbox. 87 and 8F have
+; finished their movement roles. B1 stays live for the original damage gate.
+SwitchRow   = $B0
+NextBottom  = $AF
+NextDelay   = $A5
+NextFine    = $87
+NextPose    = $8F
 
         SEG Code
         ORG $F000
@@ -141,13 +149,12 @@ ClrTIA:
         sta COLUBK
         lda #$11
         sta CTRLPF      ; original 4 mirrored obstacles; 2x BL orb
-        lda #$9E
+        lda #$0A
         sta COLUP1      ; light-blue diagnostic knight byte, NOT final palette
         lda #$10
         sta NUSIZ1      ; 2-pixel physical M1, while P1 stays 1x
         lda #2
         sta OrbMask
-        lda #1
         lda #125
         jsr PositionP1
         lda #96
@@ -265,8 +272,7 @@ MissileRowOff:
         lda #$FF
         sta ArrowRowPtr+1
 MissileRowReady:
-        lda $96
-        sta DiagonalSkip    ; movement is complete until next frame
+        jsr PlanP1Enter
         jsr PrepareHudLife
 BlankWait:
         bit TIMINT
@@ -277,12 +283,13 @@ BlankWaitDone:
         sta WSYNC
         lda #0
         sta VBLANK
-        lda #0
         sta PF2
         jmp GateDispatch ; gameover has dedicated no-sprite kernel
 ; Paired raster kernel: PF1 and BL change once per pair, M1 and M0
 ; on the second physical row. P0 stays full one-line, P1 uses VDEL
 ; and its native doubled bitmap rows. Color changes only on two blank rows.
+SwitchBridge:
+        jmp SwitchP1
 Visible:
         sta WSYNC
         sta GRP0
@@ -299,7 +306,8 @@ PairColorLine:
         lda $96
         bne PairColorWrite
 PairColorRestore:
-        lda $8F
+        ldy Stage
+        lda RasterWorldColors,y
 PairColorWrite:
         sta COLUPF
         lda #0
@@ -335,9 +343,12 @@ PairSecond:
         and HaloRadius
         jmp PairEnemyWrite
 PairEnemyBlank:
+        cpx SwitchRow
+        beq SwitchBridge
         lda #0
 PairEnemyWrite:
         sta GRP1
+PairSecondP0:
         txa
         sec
         sbc RenderBottom
@@ -366,8 +377,11 @@ VisibleDone:
         sta PF0
         sta PF1
         sta PF2
-        sta WSYNC
-        lda #33             ; GAMEPLAY-5 A 5/5 real Ranger 262: timer33 + original 2 WSYNC
+        ; Begin work in the blank line directly after visible cleanup.
+        ; 34 ticks offset the removed WSYNC without reclaiming a visible row.
+        nop
+        nop
+        lda #34
         sta TIM64T
         jsr UpdateOrb
         jsr UpdateAttack
@@ -392,11 +406,16 @@ SelectOrbZero:
         sta OrbRowPtr+1
 OrbSelected:
 OverScanWait:
-        jmp OverScanCheckedWait
-        ds 7,$EA
-OverScanWaitDone:
+        ; The underflow edge is near the end of row 257.
+        ; Use the 1-cycle post-underflow RIOT countdown to tell when
+        ; row 259 is already imminent. Preserve all visible rows.
+        bit TIMINT
+        bpl OverScanWait
+        lda INTIM
+        cmp #$B9
+        bcc OverScanStartFrame
         sta WSYNC
-        sta WSYNC          ; GAMEPLAY-2 measured frame 261 -> add one OVERSCAN line, target 262
+OverScanStartFrame:
         jmp Frame
 
 ; 8 directions; two of each three diagonal frame updates, like P01.
@@ -513,7 +532,6 @@ SetBallWidth:
         sta CTRLPF
         ldx Stage
         lda RasterWorldColors,x
-        sta $8F
         ldx HaloFrames
         beq OrbColorReady
         lda #$2E
@@ -712,9 +730,8 @@ RangerFleeFace:
         ds $F409-*,0      ; keep the original visible entry and following data fixed
 VisibleGate:
         jsr HudDraw
-        lda DiagonalSkip    ; room/orb color overlaps HUD pointer for seven rows
-        sta $96
-        lda $8F             ; restore world color before the first arena row
+        ldy Stage
+        lda RasterWorldColors,y
         sta COLUPF
         ldx Stage
         lda ArenaBackground,x
@@ -967,6 +984,12 @@ MissilePosLoop:
         rts
 
 
+        ORG $F5F4
+PlanP1Enter:
+        lda $FFF8
+        ORG $F5FD
+PlanP1Return:
+        rts
         ORG $F600     ; GAMEPLAY-5 A: page-align L2 24-row bank1 P0 table.
                       ; A5 causal trial: old $F5FE crosses page for 22/24 rows.
 PlayL2P0:
@@ -1263,20 +1286,12 @@ ArrowSeedCore:
         dc.b $02,$00         ; original banded M1 display, physically partial
         ds 94,0           ; F942..F99F required M1 arrow ROM guard
         ORG $F9A0
-PositionMissile0:
-        sta WSYNC
-        sec
-M0PositionLoop:
-        sbc #15
-        bcs M0PositionLoop
-        eor #7
-        asl
-        asl
-        asl
-        asl
-        sta HMM0
-        sta RESM0
-        rts
+ExtraArtLo:
+        dc.b <K1NeutralBytes,<K1WarningBytes,<K1StrikeBytes,<K1WalkBBytes
+        dc.b <R1NeutralBytes,<R1DrawBytes,<R1ReleaseBytes
+ExtraArtHi:
+        dc.b >K1NeutralBytes,>K1WarningBytes,>K1StrikeBytes,>K1WalkBBytes
+        dc.b >R1NeutralBytes,>R1DrawBytes,>R1ReleaseBytes
         ORG $F9B2
 UpdateAttack:
         ; The release latch follows hardware even during RESET or loss.
@@ -1399,10 +1414,13 @@ SuppressPauseP1:
         sta NUSIZ1
         lda #0
         sta REFP1
-        lda #$9E
+        lda #$0A
         sta COLUP1
 PauseP1Done:
         rts
+        ORG $FDF1
+ExtraTint:
+        dc.b $0A,$2E,$46,$0A,0,0,0
         ORG $FE00
 NewHaloSetup:
         lda #16
@@ -1538,16 +1556,64 @@ KnightWalkA:
         ORG $FEEC
 ; Reject values above the loaded TIM64T range if the INTIM read
 ; acknowledges an underflow between BIT and LDA.
-OverScanCheckedWait:
-        bit TIMINT
-        bmi OverScanCheckedDone
-        lda INTIM
-        beq OverScanCheckedDone
-        cmp #34
-        bcc OverScanCheckedWait
-OverScanCheckedDone:
-        jmp OverScanWaitDone
+SwitchSetColor:
+        tya
+        and #7
+        tay
+        lda ExtraTint,y
+        bne SwitchTint
+        ldy Stage
+        lda RasterWorldColors,y
+SwitchTint:
+        sta COLUP1
+        jmp PairSecondP0
         ORG $FF01
+        ds $FF61-*,0
+; Entry is on the second physical row, after ENAM1 and after delayed
+; GRP1 is known empty. NextDelay is precomputed in the VBLANK planner.
+SwitchP1:
+        lda NextFine
+        sta HMP1
+        ldy NextDelay
+        beq SwitchReset
+SwitchDelay:
+        dey
+        bne SwitchDelay
+        nop
+SwitchReset:
+        sta RESP1
+        lda #0
+        dex
+        sta WSYNC
+        sta HMOVE
+        sta GRP0
+        ldy WorldPFIndex,x
+        lda (WorldPFPtr),y
+        sta PF1
+        lda (OrbRowPtr),y
+        sta ENABL
+        lda NextBottom
+        sta EnemyBottom
+        ldy NextPose
+        sty REFP1
+        tya
+        and #7
+        tay
+        lda ExtraArtLo,y
+        sta EnemyRowPtr
+        lda ExtraArtHi,y
+        sta EnemyRowPtr+1
+        lda #0
+        dex
+        sta WSYNC
+        sta GRP0
+        ldy WorldPFIndex,x
+        lda (ArrowRowPtr),y
+        sta ENAM1
+        lda #$10
+        sta NUSIZ1
+        ldy NextPose
+        jmp SwitchSetColor
         ds $FFB0-*,0
 ClipAura:
         lda PlayerX

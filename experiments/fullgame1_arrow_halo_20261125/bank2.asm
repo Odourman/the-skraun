@@ -115,7 +115,7 @@ BudgetedSound:
         bcc DeferSound
         ; TIM64T starts at 33. A higher value means TIMINT changed
         ; before the INTIM read, which can acknowledge the timeout.
-        cmp #34
+        cmp #35
         bcs RearmExpiredSoundTimer
         jmp SoundBankEnter
 RearmExpiredSoundTimer:
@@ -261,8 +261,9 @@ SetWaveTarget:
         sbc #2
         sta $B6
         lda WaveRangerBase,x
-        sec
-        sbc #1
+        nop
+        nop
+        nop
         sta $B7
         lda StageDir
         and #$60
@@ -343,7 +344,7 @@ SetNewStage:
         sta PlayerX
         lda #88
         sta PlayerY
-        lda #$9E
+        lda #$0A
         sta COLUP1
         lda #$60          ; stage transition melody
         sta SoundFrames
@@ -708,6 +709,10 @@ ArrowCoreHalfH:
         dc.b 0,6,9,13
 
         ; Exact corresponding shared-address bank trampolines.
+        ORG $F5F7
+        jmp PlanP1
+PlanP1Return:
+        lda $FFF9
         ORG $F680
 GameBankEnter:
         lda $FFF8
@@ -1066,6 +1071,248 @@ RecordStore:
         sta $98
 RecordDone:
         rts
+        ORG $FA71
+; Configure one second band. This only adds an actor to the selected
+; primary frame. The actor bank owns selection, gameplay and strike gating.
+; Zero is outside the descending odd second-row counter.
+P1Switch    = $B0
+P1NextY     = $AF
+P1Delay     = $A5
+P1Fine      = $87
+P1Pose      = $8F
+P1Origin    = $E8
+P1P0Height  = $88
+P1P0Bottom  = $97
+P1Budget    = $0284
+P1ScratchX  = $90
+P1ScratchY  = $91
+P1ScratchPose = $92
+
+PlanP1:
+        lda #0
+        sta P1Switch
+        bit $0285
+        bmi P1PlanEarlyReturn
+        lda P1Budget
+        cmp #13
+        bcc P1PlanEarlyReturn
+        cmp #44
+        bcs P1PlanEarlyReturn
+        lda $BE
+        bne P1PlanEarlyReturn
+        lda $A7
+        cmp #16
+        bne P1PlanEarlyReturn
+        lda $90
+        pha
+        lda $91
+        pha
+        lda $92
+        pha
+        lda $E4
+        cmp #2
+        beq P1AfterRanger
+        eor #1
+        beq P1TryK1
+        ldx #7
+        bne P1TryKnight
+P1AfterRanger:
+        ldx #0
+        lda $D5
+        bne P1TryKnight
+        ldx #7
+        bne P1TryKnight
+P1TryK1:
+        ldx #0
+P1TryKnight:
+        lda $D5,x
+        beq P1TryRanger
+        lda #170
+        sec
+        sbc $D1,x
+        and #$FE
+        sta P1ScratchY
+        lda $D0,x
+        sta P1ScratchX
+        lda $D2,x
+        bne P1KnightWarning
+        lda $D3,x
+        bne P1KnightStrike
+        lda P1ScratchX
+        asl
+        sec
+        sbc P1ScratchY
+        and #8
+        beq P1KnightFacing
+        lda #3
+P1KnightFacing:
+        tay
+        lda P1ScratchX
+        cmp PlayerX
+        bcs P1Turn
+        bcc P1PoseDone
+P1KnightWarning:
+        ldy #1
+        bne P1Locked
+P1KnightStrike:
+        ldy #2
+P1Locked:
+        lda $D6,x
+        and #8
+        beq P1PoseDone
+P1Turn:
+        tya
+        ora #8
+        tay
+P1PoseDone:
+        sty P1ScratchPose
+        jmp P1Validate
+P1PlanEarlyReturn:
+        jmp PlanP1Return
+P1BadRanger:
+        jmp P1Reject
+P1TryRanger:
+        lda $E4
+        cmp #2
+        beq P1BadRanger
+        lda $E3
+        and #1
+        beq P1BadRanger
+        lda $DE
+        sta P1ScratchX
+        lda #170
+        sec
+        sbc $DF
+        sta P1ScratchY
+        ldy #4
+        lda $E3
+        cmp #$10
+        bcs P1RangerOldFace
+        lda $E0
+        beq P1RangerRelease
+        iny
+        bne P1RangerPlayerFace
+P1RangerRelease:
+        lda $E1
+        beq P1RangerOldFace
+        ldy #6
+        lda ArrowDX
+        beq P1RangerOldFace
+        bmi P1Turn
+        bpl P1PoseDone
+P1RangerOldFace:
+        lda $E3
+        and #8
+        bne P1Turn
+        beq P1PoseDone
+P1RangerPlayerFace:
+        lda P1ScratchX
+        cmp PlayerX
+        bcs P1Turn
+        bcc P1PoseDone
+
+P1Validate:
+        ; M1 shares COLUP1. For active arrows require two neutral knights,
+        ; no page crossing at the RESP strobe and no left-margin HMOVE overlap.
+        lda ArrowDX
+        beq P1Geometry
+        lda ArrowX
+        cmp #14
+        bcc P1RejectArrow
+        lda ArrowY
+        cmp #47
+        bcc P1RejectArrow
+        lda P1ScratchPose
+        and #7
+        beq P1ArrowPrimary
+        cmp #3
+        bne P1RejectArrow
+P1ArrowPrimary:
+        lda $E4
+        cmp #2
+        bcs P1RejectArrow
+        ldx #0
+        cmp #1
+        bne P1ArrowTint
+        ldx #7
+P1ArrowTint:
+        lda $D2,x
+        ora $D3,x
+        bne P1RejectArrow
+        beq P1Geometry
+P1RejectArrow:
+        jmp P1Reject
+P1Geometry:
+        lda P1ScratchX
+        cmp #90
+        bcc P1Alternate
+        cmp #150
+        bcs P1Alternate
+        lda P1ScratchY
+        cmp #$A0
+        bcs P1Reject
+        ; Choose the odd sample five rows before the lower top.
+        ora #1
+        clc
+        adc #18
+        cmp #113
+        beq P1Reject
+        cmp #123
+        beq P1Reject
+        tay
+        adc #4
+        cmp P1Origin
+        bcs P1Alternate
+        tya
+        sec
+        sbc #1
+        sec
+        sbc P1P0Bottom
+        cmp P1P0Height
+        bcc P1Reject
+        sbc #1
+        cmp P1P0Height
+        bcc P1Reject
+        ; Precompute standard SEC/SBC #15 rough and fine, using the
+        ; six-iteration offset of the physical RESP1 transition.
+        lda P1ScratchX
+        ldx #0
+        sec
+        sbc #90
+P1Rough:
+        sbc #15
+        bcc P1Finish
+        inx
+        bne P1Rough
+P1Finish:
+        eor #7
+        asl
+        asl
+        asl
+        asl
+        sta P1Fine
+        stx P1Delay
+        lda P1ScratchY
+        sta P1NextY
+        lda P1ScratchPose
+        sta P1Pose
+        sty P1Switch
+        jmp P1Reject
+P1Alternate:
+        lda P1ScratchPose
+        and #7
+        cmp #4
+        bcs P1Reject
+        jmp P1TryRanger
+P1Reject:
+        pla
+        sta $92
+        pla
+        sta $91
+        pla
+        sta $90
+        jmp PlanP1Return
+
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
