@@ -1132,13 +1132,38 @@ XEntryChecked:
         bcs P1PlanEarlyReturn
         lda $A7
         cmp #16
+        beq XIPlanSave
+        cmp #52
         bne P1PlanEarlyReturn
+        ; L3 halo owns P1 initially. Only release after its lower edge.
+        ; The existing early HMOVE blanks 8 clocks on its raster row.
+        ; Stages 3/4 have gray COLUBK; do not introduce a new visible bar.
+        lda Stage
+        cmp #3
+        bcc XIHaloBackgroundOK
+        cmp #5
+        bcc P1PlanEarlyReturn
+XIHaloBackgroundOK:
+        lda ArrowDX
+        bne P1PlanEarlyReturn
+        lda PlayerX
+        cmp #131
+        bcs P1PlanEarlyReturn ; right clipped halo has non-FF P1 mask
+        lda PlayerY
+        cmp #151
+        bcs P1PlanEarlyReturn ; no unsigned wrap in lower band
+XIPlanSave:
         lda $90
         pha
         lda $91
         pha
         lda $92
         pha
+        lda $A7
+        cmp #52
+        bne XIOrdinaryPick
+        jmp XIHaloPick
+XIOrdinaryPick:
         lda $E4
         cmp #2
         beq P1AfterRanger
@@ -1202,9 +1227,13 @@ P1PoseDone:
 P1BadRanger:
         jmp P1Reject
 P1TryRanger:
+        lda $A7
+        cmp #52
+        beq XIRangerAllowed
         lda $E4
         cmp #2
         beq P1BadRanger
+XIRangerAllowed:
         lda $E3
         and #1
         beq P1BadRanger
@@ -1280,7 +1309,7 @@ P1Geometry:
         bcc XFAlternate
         lda ArrowDX
         bne XFAlternate
-        lda $AF             ; primary logical KnightX before overwrite
+        jsr XIBaseX         ; physical origin is PlayerX during aura
         sec
         sbc P1ScratchX
         clc
@@ -1340,7 +1369,7 @@ P1Finish:
         asl
         jmp XFStore
 XFRelative:
-        lda $AF
+        jsr XIBaseX
         sec
         sbc P1ScratchX
         asl
@@ -1387,6 +1416,73 @@ XEntryPartial:
 XEntryBad:
         sec
         rts
+; Halo branch chooses lowest legal actor in fixed tested absolute-X band.
+; All entry/arrow/P0/timer guards remain. No new RAM.
+XIBaseX:
+        lda $A7
+        cmp #52
+        bne XIBaseKnight
+        lda PlayerX
+        rts
+XIBaseKnight:
+        lda $AF
+        rts
+; Carry clear = eligible physical X (absolute or fine-only). Scratch X is saved by caller.
+XIActorX:
+        cmp #90
+        bcs XIAbsCheck
+        cmp #14
+        bcc XIBadX
+        sta P1ScratchX
+        lda PlayerX
+        sec
+        sbc P1ScratchX
+        clc
+        adc #8
+        cmp #16
+        rts
+XIAbsCheck:
+        cmp #150
+        rts
+XIBadX:
+        sec
+        rts
+XIHaloPick:
+        ldx #0
+        lda $D5
+        beq XIHaloSecond
+        lda $D0
+        jsr XIActorX
+        bcs XIHaloSecond
+        lda $DC
+        beq XIHaloFirst
+        lda $D7
+        jsr XIActorX
+        bcs XIHaloFirst
+        lda $D1
+        cmp $D8
+        bcs XIHaloFirst
+XIHaloSecond:
+        ldx #7
+        lda $DC
+        beq XIHaloRanger
+        lda $D7
+        jsr XIActorX
+        bcs XIHaloRanger
+XIHaloFirst:
+        lda $E3
+        and #1
+        beq XIHaloKnight
+        lda $DE
+        jsr XIActorX
+        bcs XIHaloKnight
+        lda $DF
+        cmp $D1,x
+        bcs XIHaloRanger
+XIHaloKnight:
+        jmp P1TryKnight
+XIHaloRanger:
+        jmp P1TryRanger
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
