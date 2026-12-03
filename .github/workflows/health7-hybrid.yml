@@ -26,6 +26,8 @@ jobs:
           done
           core=$(find /tmp/stella -name 'stella*_libretro.so' -print -quit)
           test -n "$core"
+          mkdir -p evidence
+          cp "$core" evidence/stella-stock.so
           python3 scripts/health7/matrix.py "$core" build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin /dev/null 0 evidence
           python3 - <<'PY'
           import json
