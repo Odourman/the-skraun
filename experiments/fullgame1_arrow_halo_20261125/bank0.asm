@@ -652,25 +652,9 @@ ExactNeutralPair:
         beq PairReject
         lda K2Alive
         beq PairReject
-        lda K1Warn
-        ora K1Strike
-        ora K2Warn
-        ora K2Strike
+        jsr PairSampleY
         bne PairReject
-        lda K1Y
-        cmp K2Y
-        bne PairReject
-        ; Neutral REFP1 is derived from relative player X; require same side.
-        lda K1X
-        cmp PlayerX
-        lda #0
-        rol
-        sta ScratchMin
-        lda K2X
-        cmp PlayerX
-        lda #0
-        rol
-        cmp ScratchMin
+        jsr PairCompatiblePose
         bne PairReject
         ldx #0
         lda K2X
@@ -699,6 +683,25 @@ PairReturn:
         rts
 PairReject:
         pla
+        rts
+
+; Warning masks share locked facing, fixed tint and identical 16 source rows.
+; Neutral masks face the player and are only paired when on the same side.
+PairNeutralFacing:
+        lda K2Warn
+        bne PairNeutralDifferent
+        ; Neutral REFP1 is derived from relative player X; require same side.
+        lda K1X
+        cmp PlayerX
+        lda #0
+        rol
+        sta ScratchMin
+        lda K2X
+        cmp PlayerX
+        lda #0
+        rol
+        cmp ScratchMin
+PairNeutralDifferent:
         rts
 
 DuelNear: dc.b 0,12,19,28
@@ -1034,6 +1037,18 @@ EdgeFinish:
         sta RCool
         rts
 
+        ORG $F680
+; Equal P1 row origins iff ceil(K1Y/2) == ceil(K2Y/2).
+PairSampleY:
+        lda K1Y
+        lsr
+        adc #0
+        sta ScratchMin
+        lda K2Y
+        lsr
+        adc #0
+        cmp ScratchMin
+        rts
         ORG $F690
 KnightRestDispatch:
         lda K1Rest,x
@@ -1143,6 +1158,24 @@ RangerHaloCheck:
         sta RAlive
         jmp AwardRanger
         ; Keep existing Ranger timing probes and movement entry addresses.
+        ORG $F738
+PairCompatiblePose:
+        lda K1Strike
+        ora K2Strike
+        bne PairPoseDone
+        lda K1Warn
+        beq PairNeitherWarn
+        lda K2Warn
+        beq PairPoseFail
+        lda K1Facing
+        cmp K2Facing
+        rts
+PairNeitherWarn:
+        jmp PairNeutralFacing
+PairPoseFail:
+        lda #1
+PairPoseDone:
+        rts
         ds $F751-*,0
 RangerTimers:
         jmp RangerTactics
