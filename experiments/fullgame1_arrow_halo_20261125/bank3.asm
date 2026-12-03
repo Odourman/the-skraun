@@ -671,15 +671,18 @@ SelectEnemyArtImpl:
         ldx #3
         lda SwordWarn
         beq RangerNoDraw
-        ldx #4
-        jmp PoseChosen
+        inx
+        bne PoseChosen
 RangerNoDraw:
         lda SwordStrike
         beq PoseChosen
         ldx #5
-        jmp PoseChosen
+        bne PoseChosen
 SelectKnightPose:
-        ldx #1
+        ldx #0
+        bit KnightDir
+        bmi PoseChosen
+        inx
         lda SwordWarn
         bne PoseChosen
         inx
@@ -695,9 +698,11 @@ PoseChosen:
         ; free chase and Ranger face toward player at other times.
         cpx #3
         bcs RangerFace
-        lda SwordWarn
-        ora SwordStrike
-        beq NormalEnemyFace
+        txa
+        bne IXLockedFace
+        bit KnightDir
+        bpl NormalEnemyFace
+IXLockedFace:
         lda KnightDir
         sta REFP1
         rts
@@ -707,10 +712,10 @@ NormalEnemyFace:
         bcc FacingRight
 FacingLeft:
         lda #8
-        sta REFP1
-        rts
+        bne IXFaceStore
 FacingRight:
         lda #0
+IXFaceStore:
         sta REFP1
         rts
 RangerFace:
@@ -1258,26 +1263,27 @@ WorldPFIndex:
         ds 2,94
         ds 2,95
         ds 1,95
-OctagonOutside:
-        sta $E9
-        tya
-        cmp $E9
-        bcc OctagonXMax
-        sta $EA
-        lda $E9
-        lsr
-        clc
-        adc $EA
-        bcs HaloOverflow
-        cmp HaloRadius
-        rts
-OctagonXMax:
-        lsr
-        clc
-        adc $E9
-        bcs HaloOverflow
-        cmp HaloRadius
-HaloOverflow:
+IXClipP1:
+        lda HaloRowPtr+1
+        cmp #16
+        bne IXClipDone
+        ; PositionP1 uses logical X with a three-clock left offset.
+        ; Remove wrapped columns during edge entry, before reflection.
+        lda KnightX
+        cmp #3
+        bcc IXClipLeft
+        sbc #156
+        bcc IXClipDone
+        bcs IXClipIndex
+IXClipLeft:
+        lda #2
+        sec
+        sbc KnightX
+IXClipIndex:
+        tay
+        lda AuraLeftMasks,y
+        sta HaloRadius
+IXClipDone:
         rts
         ORG $F900
 ArrowSeedScan:
@@ -1482,7 +1488,7 @@ NewHaloSetup:
 AuraClip:
         jsr ClipAura
 AuraDone:
-        rts
+        jmp IXClipP1
 AuraHeights: dc.b 0,21,35,52
 AuraSize: dc.b 0,5,7,7
 AuraInputHalf: dc.b 0,8,14,32
@@ -1539,11 +1545,8 @@ HudAdvance:
 ; retains its last pose. ExactNeutralPair requires equal Y and an X
 ; gap divisible by 16, so both hardware copies select the same pose.
 KnightWalkPick:
-        lda KnightX
-        asl
-        sec
-        sbc EnemyBottom
-        and #8
+        lda KnightDir
+        and #4
         beq KnightWalkA
         lda #<K1WalkBBytes
         sta EnemyRowPtr
