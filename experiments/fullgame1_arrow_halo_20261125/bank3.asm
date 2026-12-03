@@ -366,13 +366,17 @@ VisibleDone:
         sta PF0
         sta PF1
         sta PF2
-        sta WSYNC
-        lda #33             ; GAMEPLAY-5 A 5/5 real Ranger 262: timer33 + original 2 WSYNC
+        ; Begin work in the blank line directly after visible cleanup.
+        ; 34 ticks offset the removed WSYNC without reclaiming a visible row.
+        nop
+        nop
+        lda #34
         sta TIM64T
         jsr UpdateOrb
         jsr UpdateAttack
         jsr GameBankEnter ; F8 gameplay tick in overscan ONLY
-OrbXPlaced:
+        jmp OverScanWait
+PrepareOrbPointer:
         lda Level
         cmp #3
         bcs SelectOrbZero     ; retain OrbMask for later downlevel, hide it visually on L3
@@ -384,19 +388,25 @@ OrbXPlaced:
         sta OrbRowPtr
         lda #$FD
         sta OrbRowPtr+1
-        bne OrbSelected       ; A is $FD, so this skips the blank-pointer path
+        bne OrbPointerDone    ; A is $FD
 SelectOrbZero:
         lda #$01
         sta OrbRowPtr
         lda #$FF
         sta OrbRowPtr+1
-OrbSelected:
+OrbPointerDone:
+        rts
 OverScanWait:
-        jmp OverScanCheckedWait
-        ds 7,$EA
-OverScanWaitDone:
+        ; The underflow edge is near the end of row 257.
+        ; Use the 1-cycle post-underflow RIOT countdown to tell when
+        ; row 259 is already imminent. Preserve all visible rows.
+        bit TIMINT
+        bpl OverScanWait
+        lda INTIM
+        cmp #$B9
+        bcc OverScanStartFrame
         sta WSYNC
-        sta WSYNC          ; GAMEPLAY-2 measured frame 261 -> add one OVERSCAN line, target 262
+OverScanStartFrame:
         jmp Frame
 
 ; 8 directions; two of each three diagonal frame updates, like P01.
@@ -1013,6 +1023,7 @@ GameBankEnter:
         lda $FFF8         ; F8: switch to bank 0 on read
         jmp $F100         ; fetched from bank 0 after hotspot
 AdvanceFrame:
+        jsr PrepareOrbPointer
         bit AttackState
         bmi FrameHeld
         inc FrameCount
@@ -1546,7 +1557,7 @@ OverScanCheckedWait:
         cmp #34
         bcc OverScanCheckedWait
 OverScanCheckedDone:
-        jmp OverScanWaitDone
+        jmp OverScanWait
         ORG $FF01
         ds $FFB0-*,0
 ClipAura:
