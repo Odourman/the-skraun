@@ -385,7 +385,8 @@ KnightStepY:
         lda PlayerY
         cpx #0
         beq KnightTargetReady
-        jsr PairTargetY       ; soft target preference, no formation wall
+        ldy K1Alive           ; preserve Z across JSR
+        jsr PairTargetY       ; bounded trailing flank
 KnightTargetReady:
         cmp K1Y,x
         beq KnightMovementCheck
@@ -741,6 +742,15 @@ RangerPress:
         jmp RangerAimWindow
 
 DuelPressNear: dc.b 0,6,12,22
+        ORG $F4B0
+PairLeadRange:
+        ; K1 must already be in the actual level-specific sword-warning envelope.
+        ; K2 is only a flanker when >27 clocks away in X. K1 therefore leads.
+        ldx #0
+        jsr KnightInRange
+        ldx #7
+        lsr                    ; C=1 iff actual warning range
+        rts
         ORG $F4B9
 ; HEALTH IV: direct entry saves 3 cycles; this JMP restores that cost.
 ; The original init return + caller JMP costs 9 cycles; keep that envelope.
@@ -863,6 +873,13 @@ SwordWarnX:
 SwordWarnY:
         dc.b 0,9,13,18
 
+        ORG $F577
+IXGaitStep:
+        inc K1Facing,x
+        lda K1Facing,x
+        and #7
+        sta K1Facing,x
+        rts
         ORG $F580
 ; Mode high nibble 1..4 = edge, bit1 = returning, RRelease clip offset.
 ; X axis uses pre-shifted neutral masks at hardware-safe X8/X152.
@@ -1073,6 +1090,15 @@ ROMVIINormalSelect:
 ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
 AuxiliaryEntryTrampoline:
         jmp ActorEntry
+        ORG $F6C6
+PairTargetNormal:
+        lda PlayerY
+        clc
+        adc #5
+        rts
+PairTargetUpper:
+        sbc #23                ; C=0 => minus 24
+        rts
         ORG $F6D0
 AuxiliaryReturn:
         lda $FFF8
@@ -1082,23 +1108,33 @@ AuxiliaryReturn:
 ; local shoulder band and a plausible hardware-copy X gap exists.
 ; All original collision fallbacks and X pursuit remain in force.
 PairTargetY:
-        ; Fixed shoulder offset: no abrupt low-flank target switch.
-        lda PlayerY
-        clc
-        adc #5
+        ; Only an actual close leader enables a short trailing flank.
+        ; Once within 27 X clocks use the original shoulder pursuit.
+        beq PairTargetNormal
+        jsr PairLeadRange
+        bcc PairTargetNormal
+        lda K2X
+        sec
+        sbc PlayerX
+        adc #27
+        cmp #56
+        bcc PairTargetNormal
+        ; Continue on the existing side of the lead knight, not a global Y threshold.
+        lda K2Y
+        cmp K1Y
+        lda K1Y
+        bcc PairTargetUpper
+        adc #23                ; C=1 => plus 24
         rts
 IXGaitIfMoved:
         lda K1X,x
         cmp ScratchMin
-        bne IXGaitStep
+        bne IXGaitJump
         lda K1Y,x
         cmp ScratchMax
         beq IXGaitDone
-IXGaitStep:
-        inc K1Facing,x
-        lda K1Facing,x
-        and #7
-        sta K1Facing,x
+IXGaitJump:
+        jmp IXGaitStep
 IXGaitDone:
         rts
         ORG $F700
