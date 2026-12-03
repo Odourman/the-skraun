@@ -229,10 +229,13 @@ ActorsRunning:
         jmp AuxiliaryReturn
 
 ActorInitialize:
-        ldx #$1F
+        ldx #7
         lda #0
 ClearActorRAM:
         sta $D0,x
+        sta $D8,x
+        sta $E0,x
+        sta $E8,x
         dex
         bpl ClearActorRAM
         lda #3
@@ -263,10 +266,6 @@ ClearActorRAM:
         lda #0
         sta NextSlot
         jmp LabInitFinish
-        nop
-        nop
-        nop
-        nop
 
 Knight1Tick:
         ldx #0
@@ -639,23 +638,18 @@ AuraMaxXLevel12:
 ; spacing match the hardware. Never enable duplicates with an active M1.
 ; Ranger scheduling remains intact; it is never replaced with a copy.
 ExactNeutralPair:
-        pha
+        sta ScratchMax
         lda #$10
         sta NUSIZ1
-        pla
+        lda ScratchMax
         cmp #2
         bcs PairReturn
-        pha
         lda ArrowDX
         bne PairReject
         lda K1Alive
         beq PairReject
         lda K2Alive
         beq PairReject
-        jsr PairSampleY
-        bne PairReject
-        jsr PairCompatiblePose
-        bne PairReject
         ldx #0
         lda K2X
         sec
@@ -676,13 +670,16 @@ PairGap:
         cmp #64
         bne PairReject
 PairAccept:
+        jsr PairSampleY
+        bne PairReject
+        jsr PairCompatiblePose
+        bne PairReject
         sty NUSIZ1
-        pla
         txa
 PairReturn:
         rts
 PairReject:
-        pla
+        lda ScratchMax
         rts
 
 ; Warning masks share locked facing, fixed tint and identical 16 source rows.
@@ -703,6 +700,7 @@ PairNeutralFacing:
         cmp ScratchMin
 PairNeutralDifferent:
         rts
+        ds 2,$FF
 
 DuelNear: dc.b 0,12,19,28
 DuelFar: dc.b 0,40,47,96
@@ -1592,7 +1590,7 @@ RangerCheckTimer:
         lda $0284
         cmp #7
         bcc RangerTimerTooLate
-        cmp #34
+        cmp #35
         bcc RangerFallbackReserve
         lda #0
         sta $0294

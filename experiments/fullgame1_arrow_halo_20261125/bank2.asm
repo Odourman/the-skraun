@@ -115,7 +115,7 @@ BudgetedSound:
         bcc DeferSound
         ; TIM64T starts at 33. A higher value means TIMINT changed
         ; before the INTIM read, which can acknowledge the timeout.
-        cmp #34
+        cmp #35
         bcs RearmExpiredSoundTimer
         jmp SoundBankEnter
 RearmExpiredSoundTimer:

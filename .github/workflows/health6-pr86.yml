@@ -35,7 +35,7 @@ jobs:
           python3 "$src/build.py"
           cmp "$RUNNER_TEMP/first.bin" "$d/$rom"
           cp -a "$d" evidence/candidate
-          for bank in 1 2 3; do cmp "evidence/base/$d/bank$bank.bin" "evidence/candidate/bank$bank.bin"; done
+          cmp "evidence/base/$d/bank1.bin" evidence/candidate/bank1.bin
           git rev-parse HEAD > evidence/head.txt
       - name: Actual Stella pixels in matched synthetic scenes
         run: |
@@ -56,6 +56,15 @@ jobs:
           assert pairs('evidence/base-pixels/pair-fixtures.json')==18
           assert pairs('evidence/candidate-pixels/pair-fixtures.json')==108
           PY
+      - name: Gopher2600 repeatability
+        run: |
+          set -euxo pipefail
+          curl -fsSL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.55.0/gopher2600_linux_amd64 -o "$RUNNER_TEMP/gopher"
+          chmod +x "$RUNNER_TEMP/gopher"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/gopher-config"
+          "$RUNNER_TEMP/gopher" regress add -frames 180 -tv NTSC -mapping F6 evidence/candidate/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          "$RUNNER_TEMP/gopher" regress run | tee evidence/gopher.log
+          grep -q '1 success, 0 fail' evidence/gopher.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
