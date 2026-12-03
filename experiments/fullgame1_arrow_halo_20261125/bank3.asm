@@ -1560,7 +1560,7 @@ KnightWalkA:
 ; Reject values above the loaded TIM64T range if the INTIM read
 ; acknowledges an underflow between BIT and LDA.
 SwitchSetColor:
-        tya
+        lda NextPose
         and #7
         tay
         lda ExtraTint,y
@@ -1606,6 +1606,9 @@ SwitchNoResp:
         sta EnemyRowPtr
         lda ExtraArtHi,y
         sta EnemyRowPtr+1
+        lda #$10
+        sta NUSIZ1
+        sta HaloRowPtr+1
         lda #0
         dex
         sta WSYNC
@@ -1613,9 +1616,6 @@ SwitchNoResp:
         ldy WorldPFIndex,x
         lda (ArrowRowPtr),y
         sta ENAM1
-        lda #$10
-        sta NUSIZ1
-        ldy NextPose
         jmp SwitchSetColor
         ds $FFB0-*,0
 ClipAura:
