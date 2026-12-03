@@ -115,7 +115,7 @@ BudgetedSound:
         bcc DeferSound
         ; TIM64T starts at 33. A higher value means TIMINT changed
         ; before the INTIM read, which can acknowledge the timeout.
-        cmp #34
+        cmp #35
         bcs RearmExpiredSoundTimer
         jmp SoundBankEnter
 RearmExpiredSoundTimer:
@@ -170,9 +170,10 @@ InvulnDone:
         sta ScratchY
         jsr ActorBankEnter ; true F6 bank0 independent actor AI
         jsr UpdateArrow
-        jsr SetWorldColors
-        jsr UpdateSound
+        ; VBLANK/VisibleGate own world colors before visible
+        jsr BudgetedSound
         jmp GameBankReturn
+        ds 3,$FF
 
 RunRespawnFrame:
         ; A life was lost in the preceding overscan. Reset only the
