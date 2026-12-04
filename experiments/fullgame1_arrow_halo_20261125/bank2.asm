@@ -1222,6 +1222,19 @@ P1Turn:
         ora #8
         tay
 P1PoseDone:
+        ; Low 3 art bits and bit 3 REFP1 unchanged. Bit 4 identifies neutral K2.
+        tya
+        and #7
+        beq XIVNeutral
+        cmp #3
+        bne XIVPoseReady
+XIVNeutral:
+        cpx #7
+        bne XIVPoseReady
+        tya
+        ora #$10
+        tay
+XIVPoseReady:
         sty P1ScratchPose
         jmp P1Validate
 P1BadRanger:
@@ -1271,34 +1284,11 @@ P1RangerPlayerFace:
         bcc P1PoseDone
 
 P1Validate:
-        ; M1 shares COLUP1. For active arrows require two neutral knights,
-        ; no page crossing at the RESP strobe and no left-margin HMOVE overlap.
+        ; Active M1 shares COLUP1. Old qualified handoffs were neutral knight
+        ; pairs only, now unequal in tint. Retain the primary actor/arrow.
         lda ArrowDX
         beq P1Geometry
-        lda ArrowX
-        cmp #14
-        bcc P1RejectArrow
-        lda ArrowY
-        cmp #47
-        bcc P1RejectArrow
-        lda P1ScratchPose
-        and #7
-        beq P1ArrowPrimary
-        cmp #3
         bne P1RejectArrow
-P1ArrowPrimary:
-        lda $E4
-        cmp #2
-        bcs P1RejectArrow
-        ldx #0
-        cmp #1
-        bne P1ArrowTint
-        ldx #7
-P1ArrowTint:
-        lda $D2,x
-        ora $D3,x
-        bne P1RejectArrow
-        beq P1Geometry
 P1RejectArrow:
         jmp P1Reject
 P1Geometry:
