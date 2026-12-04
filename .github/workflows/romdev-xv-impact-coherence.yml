@@ -1,14 +1,14 @@
 name: ROMDEV XV impact coherence lab
 on:
   push:
-    branches: [experiment/romdev-xv-impact-coherence-20261204]
+    branches: [experiment/romdev-xv-halves-20261204]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   exact:
-    if: github.ref_name == 'experiment/romdev-xv-impact-coherence-20261204' || github.head_ref == 'experiment/romdev-xv-impact-coherence-20261204'
+    if: github.ref_name == 'experiment/romdev-xv-halves-20261204' || github.head_ref == 'experiment/romdev-xv-halves-20261204'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -66,7 +66,7 @@ jobs:
             evidence/
             native-renderer-test/
   video:
-    if: github.ref_name == 'experiment/romdev-xv-impact-coherence-20261204' || github.head_ref == 'experiment/romdev-xv-impact-coherence-20261204'
+    if: github.ref_name == 'experiment/romdev-xv-halves-20261204' || github.head_ref == 'experiment/romdev-xv-halves-20261204'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
