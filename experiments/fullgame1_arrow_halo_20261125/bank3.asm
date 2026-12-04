@@ -383,7 +383,7 @@ VisibleDone:
         nop
         lda #34
         sta TIM64T
-        jsr UpdateOrb
+        jsr XVBeforeOrb
         jsr UpdateAttack
         jsr GameBankEnter ; F8 gameplay tick in overscan ONLY
 OrbXPlaced:
@@ -920,14 +920,20 @@ OrbTolX:
         dc.b 0,6,10,0
 OrbTolY:
         dc.b 0,10,14,0
-RadiusTable:
-        dc.b 0,8,16,32
-HaloSound:
-        dc.b 0,$10,$20,$30
-HaloMaskTable:
-        dc.b 0,$03,$1F,$FF
-HaloBaseLo: dc.b 0,$B0,$C0,$D0
-HaloBaseHi: dc.b 0,$F7,$FA,$FD
+; XV: reuse 20 bytes of dead legacy radius / PF-halo tables.
+; $A0 is no longer a logical radius: outside visible time it is the level
+; of an already-rendered aura (zero for no aura). No new RIOT allocation.
+XVBeforeOrb:
+        lda HaloFrames
+        beq XVSaveRendered
+        lda FrameCount
+        and #1
+        beq XVSaveRendered
+        lda Level
+XVSaveRendered:
+        sta HaloRadius
+        jmp UpdateOrb
+AttackCooldownTotal: dc.b 72,96,120
 
 ; Source original R3 K1 exact eight bytes $18,$3C,$7E,$DB,$5A,$24,$66,$42,
 ; each displayed twice, in decreasing scanline X index order.
@@ -1029,12 +1035,16 @@ AttackCooldownTick:
 CooldownTickDone:
         rts
 AttackRadiusImpl:
-        ldx Level
-        lda RadiusTable,x
+        ; Orb may have grown Skraun after the rendered image. Do not hit
+        ; with the new radius until that geometry is actually displayed.
+        lda HaloRadius
+        cmp Level
+        beq XVKeepRendered
+        lda #0
         sta HaloRadius
+XVKeepRendered:
         rts
-AttackCooldownTotal:
-        dc.b 0,72,96,120       ; 12 active + 6/12/18 recovery frames
+HaloSound: dc.b $10,$20,$30
         ds $F680-*,0
         ORG $F680
 GameBankEnter:
@@ -1332,12 +1342,12 @@ FirePressed:
         bne AttackRadius
 FreshAttack:
         ldx Level
-        lda AttackCooldownTotal,x
+        lda AttackCooldownTotal-1,x
         sta AttackState
         lda #12
         sta HaloFrames
         ldx Level
-        lda HaloSound,x
+        lda HaloSound-1,x
         cmp SoundFrames
         bcc AttackRadius
         sta SoundFrames
