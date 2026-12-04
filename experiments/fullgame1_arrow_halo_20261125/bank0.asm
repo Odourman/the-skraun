@@ -1151,7 +1151,7 @@ PairCompatiblePose:
         cmp K2Facing
         rts
 PairNeitherWarn:
-        jmp PairNeutralFacing
+        jmp PairPoseFail ; neutral armour differs, NUSIZ copies share COLUP1
 PairPoseFail:
         lda #1
 PairPoseDone:
@@ -1366,7 +1366,7 @@ K1WarnTint:
         lda #$2E       ; stable golden 24f sword telegraph
         bne K1ColorDone
 K1NeutralTint:
-        lda #$0A       ; original light-blue armour
+        lda #$0A       ; logical slot 1 steel armour
 K1ColorDone:
         sta COLUP1
         lda #170          ; preload P1 for next physical row via VDELP1
@@ -1395,7 +1395,7 @@ K2WarnTint:
         lda #$2E       ; stable golden 24f sword telegraph
         bne K2ColorDone
 K2NeutralTint:
-        lda #$0A       ; original light-blue armour
+        lda #$26       ; logical slot 2 bronze armour
 K2ColorDone:
         sta COLUP1
         lda #170          ; preload P1 for next physical row via VDELP1

@@ -1149,6 +1149,12 @@ PlayArtHi:
 AuraPhysicalHalf: dc.b 0,10,16,34
 AuraRightLimit: dc.b 0,155,148,130
 AuraLeftMasks: dc.b $7F,$3F,$1F,$0F
+XIVPauseTintTail:
+        lda #0
+        sta REFP1
+        lda #$0A
+        sta COLUP1
+        rts
         ORG $F7A8
 K1NeutralBytes:
         dc.b $4C,$64,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
@@ -1418,15 +1424,14 @@ SuppressPauseP1:
         sta EnemyBottom      ; out of visible row range
         lda #$10
         sta NUSIZ1
-        lda #0
-        sta REFP1
-        lda #$0A
-        sta COLUP1
+        jmp XIVPauseTintTail ; offscreen only, preserve all original writes
 PauseP1Done:
         rts
-        ORG $FDF1
+        ORG $FDEC
 ExtraTint:
-        dc.b $0A,$2E,$46,$0A,0,0,0
+        dc.b $0A,$2E,$46,$0A,0,0,0,0
+        dc.b 0,0,0,0,0,0,0,0
+        dc.b $26,$2E,$46,$26
         ORG $FE00
 NewHaloSetup:
         lda #16
@@ -1561,7 +1566,7 @@ KnightWalkA:
 ; acknowledges an underflow between BIT and LDA.
 SwitchSetColor:
         lda NextPose
-        and #7
+        and #$17
         tay
         lda ExtraTint,y
         bne SwitchTint
