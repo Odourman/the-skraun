@@ -99,6 +99,8 @@ ResetCheckStage:
         bne ResetRunning
         jmp GameStartNew
 ResetRunning:
+        lda Invulnerable
+        bmi ResetLive
         lda Lives
         bne ResetLive
         jmp GameOverImpl
@@ -125,6 +127,83 @@ RearmExpiredSoundTimer:
 DeferSound:
         rts
 
+; XVI: rendered-contact bounds measured from physical Stella masks.
+; $E9 actor X, $EA bit3 facing and bit0 Ranger, $EB actor Y. X preserved.
+; P0 is symmetric around x-3.5 (L1) / x-2.5 (L2/3).
+; Mirror the target coordinate and invert L3 phase for reflected sprite.
+XVIContact:
+        ldy Level
+        lda $EA
+        and #8
+        beq XVIContactRightFace
+        lda PlayerX
+        sec
+        sbc $E9
+        sec
+        sbc XVIReflectionShift,y
+        jmp XVIContactX
+XVIContactRightFace:
+        lda $E9
+        sec
+        sbc PlayerX
+XVIContactX:
+        eor #$80
+        sta $E9
+        lda $EB
+        clc
+        adc #1
+        and #$FE
+        sec
+        sbc PlayerY
+        clc
+        adc XVIYBias,y
+        cmp XVIYCount,y
+        bcs XVIContactMiss
+        adc XVIYOffset,y
+        sta $EB
+        cpy #3
+        bne XVIContactIndex
+        lda $EA
+        and #8
+        lsr
+        lsr
+        lsr
+        eor FrameCount
+        and #1
+        bne XVIContactIndex   ; odd rendered left half after reflection
+        lda $EB
+        clc
+        adc #71
+        sta $EB
+XVIContactIndex:
+        ldy $EB
+        lda $EA
+        and #1
+        bne XVIContactRanger
+        lda $E9
+        cmp XVIKMin,y
+        bcc XVIContactMiss
+        cmp XVIKMax,y
+        jmp XVIContactExit
+XVIContactRanger:
+        lda $E9
+        cmp XVIRMin,y
+        bcc XVIContactMiss
+        cpy #117
+        bcs XVIContactRHigh
+        cmp XVIRMaxLow,y
+        jmp XVIContactExit
+XVIContactRHigh:
+        cmp XVIRMaxHigh-117,y
+        jmp XVIContactExit
+XVIContactMiss:
+        sec
+XVIContactExit:
+        jmp XVIContactReturn
+XVIReflectionShift: dc.b 0,8,6,6
+XVIYBias: dc.b 0,18,25,34
+XVIYCount: dc.b 0,39,53,71
+XVIYOffset: dc.b 0,0,39,92
         ds $F100-*,0
         ORG $F100
 GameBankTick:
@@ -141,6 +220,8 @@ GameInitialized:
         bpl GameStarted
         jmp GameBankReturn
 GameStarted:
+        lda Invulnerable
+        bmi RunRespawnFrame
         lda StagePause
         beq StagePauseDone
         dec StagePause
@@ -164,31 +245,21 @@ GameRunning:
         lda Invulnerable
         bmi RunRespawnFrame
         beq InvulnDone
-        dec Invulnerable
+        jsr XVIInvulnerabilityTick
 InvulnDone:
         lda #0
         sta ScratchY
         jsr ActorBankEnter ; true F6 bank0 independent actor AI
+        lda Invulnerable
+        bmi XVICombatDone
         jsr UpdateArrow
+XVICombatDone:
         jsr SetWorldColors
         jsr UpdateSound
         jmp GameBankReturn
 
 RunRespawnFrame:
-        ; A life was lost in the preceding overscan. Reset only the
-        ; surviving opponents; no AI or queued projectile can run here.
-        lda #60
-        sta Invulnerable
-        lda #0
-        sta ArrowDX
-        sta ArrowDY
-        sta ArrowCool
-        lda #2
-        sta ScratchY
-        jsr ActorBankEnter
-        jsr SetWorldColors
-        jsr UpdateSound
-        jmp GameBankReturn
+        jmp XVIDeathTick
 
 InitializeGame:
         lda #1
@@ -371,24 +442,7 @@ KBNewY = $91
 
         ORG $F2AF
 KnockInit:
-        lda KBWarn,x
-        ora KBStrike,x
-        bne KBLocked
         lda KBX,x
-        cmp PlayerX
-        bcc KBRight
-        bcs KBLeft
-KBLocked:
-        lda KBFacing,x
-        beq KBRight
-KBLeft:
-        lda #2
-        bne KBOffset
-KBRight:
-        lda #$FF
-KBOffset:
-        clc
-        adc KBX,x
         sec
         sbc PlayerX
         sta KBDX
@@ -473,14 +527,29 @@ KBStoreFacing:
         sta KBWarn,x
         sta KBStrike,x
         jmp KnockBankReturn
-KnockSteps: dc.b 0,$9E,$A4,$AA
+KnockSteps: dc.b 0,$8C,$90,$94
+XVIInvulnerabilityTick:
+        dec Invulnerable
+        lda Invulnerable
+        cmp #$40
+        bne XVIInjuryArrow
+        lda #32
+        bne XVIInjuryStore
+XVIInjuryArrow:
+        cmp #$50
+        bne XVIInjuryDone
+        lda #56
+XVIInjuryStore:
+        sta Invulnerable
+XVIInjuryDone:
+        rts
         ORG $F37A
 ApplySwordDamage:
         ; XV: cancel old cast on actual projectile damage / relocation.
         lda #0
         sta HaloFrames
         sta HaloRadius
-        lda #60          ; GAMEPLAY-5 C: ~1s real invulnerability
+        lda #$54         ; four reaction frames, then 56 invulnerable
         sta Invulnerable
         lda #$C0
         cmp $85
@@ -498,12 +567,8 @@ LoseLife:
         lda #$E0
         sta $85
 ExtraLifeStillHere:
-        lda #$BC
+        lda #$90
         sta Invulnerable
-        lda #80
-        sta PlayerX
-        lda #88
-        sta PlayerY
         rts
 
 ; The old unrendered RangerFleeDiagnostic was removed: B8/B9 are now
@@ -602,8 +667,40 @@ RepeatRects:
         dc.b 9,32,21,52,89,112,21,52,21,48,133,156,101,128,133,156
 
         ORG $F480
-; GAMEPLAY-4 actual R1 draw/release phases, not three-enemy kernel.
-; HEALTH V: reserved ROM $F480..$F518
+; XVI-A: former bank3 F8E1 code moved off the arrow table guard.
+; All uses are VBLANK before P1 planner changes KnightX ($AF).
+XVIClipPrimaryP1:
+        lda $A7
+        cmp #16
+        bne XVIClipDone
+        lda KnightX
+        cmp #3
+        bcc XVIClipLeft
+        sbc #156
+        bcc XVIClipDone
+        bcs XVIClipIndex
+XVIClipLeft:
+        lda #2
+        sec
+        sbc KnightX
+XVIClipIndex:
+        tay
+        lda XVIClipMasks,y
+        sta HaloRadius
+XVIClipDone:
+        rts
+XVIClipMasks: dc.b $7F,$3F,$1F,$0F
+XVIRMaxLow:
+        dc.b 0,0,0,129,129,131,131,133,133,133,134,134
+        dc.b 134,134,134,134,134,134,134,134,134,134,134,134
+        dc.b 133,132,132,132,132,132,132,132,130,130,130,128
+        dc.b 128,0,0,0,0,0,129,133,133,137,137,138
+        dc.b 139,139,141,141,142,142,142,142,142,142,142,142
+        dc.b 142,142,142,142,142,142,142,142,142,142,142,142
+        dc.b 142,142,140,140,140,140,140,140,140,140,136,136
+        dc.b 136,136,136,132,132,128,0,0,0,0,0,0
+        dc.b 127,127,128,128,128,128,128,128,128,128,128,128
+        dc.b 128,128,128,128,128,128,128,128,128
         ORG $F519
 UpdateArrow:
         lda ArrowCool
@@ -633,7 +730,7 @@ ArrowMaxXOK:
         cmp #176
         bcs ArrowBoundaryDestroy
         ; Halo intercepts projectile even through solids; checked first.
-        lda HaloFrames
+        lda HaloRadius
         beq TestArrowBody
         lda ArrowX
         sec
@@ -732,6 +829,78 @@ ArrowCoreHalfH:
         jmp PlanP1
 PlanP1Return:
         lda $FFF9
+XVIDeathTick:
+        dec Invulnerable
+        lda Invulnerable
+        cmp #$80
+        bne XVIDeathHold
+        lda Lives
+        beq XVIFinalDeath
+        lda #60
+        sta Invulnerable
+        lda #80
+        sta PlayerX
+        lda #88
+        sta PlayerY
+        lda #2
+        bne XVIDeathActors
+XVIFinalDeath:
+        lda #0
+        sta Invulnerable
+        jmp GameOver
+XVIDeathHold:
+        lda #3
+XVIDeathActors:
+        sta ScratchY
+        lda #0
+        sta ArrowDX
+        sta ArrowDY
+        sta ArrowCool
+        sta HaloFrames
+        sta HaloRadius
+        jsr ActorBankEnter
+        jsr SetWorldColors
+        jsr UpdateSound
+        jmp GameBankReturn
+XVISkraunReaction:
+        lda Invulnerable
+        bpl XVIInjuryReaction
+        cmp #$88
+        lda #6
+        bcs XVIReactionHeight
+        lda #3
+XVIReactionHeight:
+        sta $88
+        lda #$59
+        sta $8B
+        lda #$F4
+        sta $8C
+        bne XVIEnemyReaction
+XVIInjuryReaction:
+        and #$40
+        beq XVIEnemyReaction
+        lda HaloFrames
+        bne XVIEnemyReaction
+        lda $88
+        sec
+        sbc #4
+        sta $88
+        lda $8B
+        clc
+        adc #4
+        sta $8B
+        bcc XVIEnemyReaction
+        inc $8C
+XVIEnemyReaction:
+        lda $B0
+        bpl XVIReactionDone
+        and #$0F
+        cmp #6
+        bcs XVIReactionDone
+        lda #8
+        sta $A7
+XVIReactionDone:
+        rts
         ORG $F680
 GameBankEnter:
         lda $FFF8
@@ -760,6 +929,10 @@ SoundBankEnter:
         ORG $F6ED
 SoundBankReturn:
         rts
+        ORG $F6F1
+        jmp XVIContact
+XVIContactReturn:
+        lda $FFF6
         ORG $F700
 ; GAMEPLAY-5 C: exact 48-byte RIOT per-level rectangle gate.
 ; With current sequential training P1 Y=96 most obstacles do not cross its
@@ -864,6 +1037,17 @@ ResultStay:
         jsr UpdateSound
         jmp GameBankReturn
 
+XVIRMaxHigh:
+        dc.b 128,128,128,128,128,128,128,128,128,128,128,128
+        dc.b 128,128,128,128,128,128,128,128,128,128,128,128
+        dc.b 128,128,128,128,128,128,128,128,128,128,128,128
+        dc.b 126,126,126,126,126,126,126,126,0,0,0,0
+        dc.b 0,0,135,135,139,139,143,143,147,147,149,149
+        dc.b 151,151,152,152,153,153,155,155,156,156,156,156
+        dc.b 156,156,156,156,156,156,156,156,156,156,156,156
+        dc.b 156,156,156,156,156,156,156,154,154,154,154,154
+        dc.b 154,154,154,150,150,150,150,150,150,146,146,146
+        dc.b 146,142,142,138,138,134,134,0,0
         ORG $F840
 StepArrow:
         lda ArrowMajor
@@ -912,7 +1096,7 @@ Knockback:
         bmi KnockAdvance
         jmp KnockInit
 KnockAdvance:
-        ; Count down 30/36/42 frames. Direction/facing packed in old facing byte.
+        ; Count down 12/16/20 frames. Direction/facing packed in old facing byte.
         and #$3F
         tay
         lda KBFacing,x
@@ -1051,7 +1235,7 @@ KBExit:
         jmp KnockBankReturn
 KnockDX: dc.b 1,-1,0,0,1,-1,1,-1
 KnockDY: dc.b 0,0,1,-1,1,1,-1,-1
-KnockPattern: dc.b 0,3,0,3,0,3,0,3,1,3,0,3,1,3,1,3,1,3,1,3,3,3,1,3,3,3,1,3,3,3,1,3,0,3,1,3,1,3,0,3,1,3
+KnockPattern: dc.b 0,3,0,3,0,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3
         ORG $FA40
 ; ScoreTop is a glyph offset (0..45); prompt 50 never counts.
 RecordBest:
@@ -1100,6 +1284,8 @@ P1ScratchY  = $91
 P1ScratchPose = $92
 
 PlanP1:
+        jsr XVIClipPrimaryP1
+        jsr XVISkraunReaction
         lda #0
         sta P1Switch
         bit $0285
@@ -1185,6 +1371,9 @@ P1TryK1:
 P1TryKnight:
         lda $D5,x
         beq P1TryRanger
+        bmi P1TryRanger
+        lda $D6,x
+        bmi P1TryRanger
         lda #170
         sec
         sbc $D1,x
@@ -1228,9 +1417,8 @@ P1PoseDone:
         ; Low 3 art bits and bit 3 REFP1 unchanged. Bit 4 identifies neutral K2.
         tya
         and #7
-        beq XIVNeutral
-        cmp #3
-        bne XIVPoseReady
+        cmp #4
+        bcs XIVPoseReady  ; Ranger does not get knight identity bit
 XIVNeutral:
         cpx #7
         bne XIVPoseReady
@@ -1251,6 +1439,7 @@ P1TryRanger:
         beq P1BadRanger
 XIRangerAllowed:
         lda $E3
+        bmi P1BadRanger
         and #1
         beq P1BadRanger
         lda $DE
@@ -1476,6 +1665,69 @@ XIHaloKnight:
         jmp P1TryKnight
 XIHaloRanger:
         jmp P1TryRanger
+XVIKMin:
+        dc.b 255,120,120,118,118,118,116,116,116,116,116,116
+        dc.b 116,116,115,115,115,115,115,115,115,115,115,115
+        dc.b 116,116,116,116,116,116,117,117,118,119,119,121
+        dc.b 121,255,255,255,122,118,118,114,114,114,114,114
+        dc.b 110,110,110,110,110,110,110,110,109,109,109,109
+        dc.b 109,109,109,109,109,109,109,109,109,109,109,109
+        dc.b 109,109,110,110,110,110,110,110,111,111,114,114
+        dc.b 114,115,115,119,119,123,255,255,255,255,116,116
+        dc.b 112,112,108,108,104,104,104,104,100,100,100,100
+        dc.b 100,100,96,96,96,96,96,96,96,96,95,95
+        dc.b 95,95,95,95,95,95,95,95,95,95,95,95
+        dc.b 95,95,95,95,95,96,96,96,96,96,96,97
+        dc.b 97,100,100,100,100,101,101,104,104,105,105,109
+        dc.b 109,113,113,117,117,255,255,255,255,124,124,124
+        dc.b 124,124,124,124,124,123,123,123,123,123,123,123
+        dc.b 123,123,123,123,123,123,123,123,123,123,123,123
+        dc.b 123,123,123,123,123,123,123,123,123,123,123,123
+        dc.b 123,123,123,123,123,123,123,123,123,123,123,123
+        dc.b 123,123,123,123,123,123,123,123,124,124,124,124
+        dc.b 124,124,125,125,255,255
+XVIKMax:
+        dc.b 0,129,129,131,131,131,133,133,133,133,135,135
+        dc.b 135,135,135,135,135,135,135,135,135,135,135,135
+        dc.b 135,135,134,134,134,134,133,133,132,131,131,129
+        dc.b 129,0,0,0,129,133,133,137,137,137,137,139
+        dc.b 141,141,141,141,143,143,143,143,143,143,143,143
+        dc.b 143,143,143,143,143,143,143,143,143,143,143,143
+        dc.b 143,143,143,143,142,142,142,142,141,141,138,138
+        dc.b 138,137,137,133,133,129,0,0,0,0,127,127
+        dc.b 127,127,129,129,129,129,129,129,129,129,129,129
+        dc.b 129,129,129,129,129,129,129,129,129,129,129,129
+        dc.b 129,129,129,129,129,129,129,129,129,129,129,129
+        dc.b 129,129,129,129,129,129,129,129,129,129,129,129
+        dc.b 129,129,129,129,129,129,129,129,129,129,129,128
+        dc.b 128,128,128,127,127,0,0,0,0,135,135,139
+        dc.b 139,143,143,147,147,147,147,151,151,151,151,153
+        dc.b 153,155,155,155,155,157,157,157,157,157,157,157
+        dc.b 157,157,157,157,157,157,157,157,157,157,157,157
+        dc.b 157,157,157,157,157,157,156,156,156,156,155,155
+        dc.b 152,152,152,152,151,151,148,148,147,147,143,143
+        dc.b 139,139,135,135,0,0
+XVIRMin:
+        dc.b 255,255,255,120,120,119,118,118,117,117,117,117
+        dc.b 116,116,116,116,116,116,116,116,116,116,117,117
+        dc.b 117,117,117,117,117,117,117,117,119,119,119,121
+        dc.b 121,255,255,255,255,255,122,118,118,115,115,115
+        dc.b 114,114,111,111,111,111,110,110,110,110,110,110
+        dc.b 110,110,110,110,110,110,110,110,110,110,110,110
+        dc.b 111,111,111,111,111,111,111,111,111,111,115,115
+        dc.b 115,115,115,119,119,123,255,255,255,255,255,255
+        dc.b 116,116,112,112,108,108,105,105,104,104,101,101
+        dc.b 101,101,100,100,97,97,97,97,96,96,96,96
+        dc.b 96,96,96,96,96,96,96,96,96,96,96,96
+        dc.b 96,96,96,97,97,97,97,97,97,97,97,97
+        dc.b 97,101,101,101,101,101,101,105,105,105,105,109
+        dc.b 109,113,113,117,117,255,255,255,255,255,255,125
+        dc.b 125,125,125,124,124,124,124,124,124,124,124,124
+        dc.b 124,124,124,124,124,124,124,124,124,124,124,124
+        dc.b 124,124,124,124,124,124,124,124,124,124,124,124
+        dc.b 124,124,124,124,124,124,124,124,124,124,124,124
+        dc.b 124,124,124,124,124,124,125,125,125,125,125,125
+        dc.b 125,125,125,125,255,255
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6

@@ -200,7 +200,7 @@ PhaseGood:
 MotionSkipDead:
         jsr UpdateScale
         jsr UpdateGait
-        jsr SelectEnemyArt ; offscreen identity/pose, never after GRP1 beam deadline
+        jsr SelectEnemyArtImpl ; offscreen identity/pose, never after GRP1 beam deadline
         jsr HudBankEnter    ; prepare current score and lives after motion
 HaloPointerReady:
         ldx Level
@@ -284,7 +284,7 @@ BlankWaitDone:
         lda #0
         sta VBLANK
         sta PF2
-        jmp GateDispatch ; gameover has dedicated no-sprite kernel
+        jmp VisibleGate ; gameover has dedicated no-sprite kernel
 ; Paired raster kernel: PF1 and BL change once per pair, M1 and M0
 ; on the second physical row. P0 stays full one-line, P1 uses VDEL
 ; and its native doubled bitmap rows. Color changes only on two blank rows.
@@ -665,43 +665,54 @@ EdgeMask6:
 ; Visible sprite source in compact indexed ROM tables. Pixel-exact 16 rows.
 ; This replaces obsolete 193B standalone K1-warning profile (space for code).
 SelectEnemyArtImpl:
-        lda $E4             ; real 3-actor selected visual slot
-        cmp #2
-        bne SelectKnightPose
-        ldx #3
         lda SwordWarn
-        beq RangerNoDraw
-        inx
-        bne PoseChosen
-RangerNoDraw:
-        lda SwordStrike
-        beq PoseChosen
-        ldx #5
-        bne PoseChosen
-SelectKnightPose:
+        bmi XVISelectRecoil
+        lda $E4
+        cmp #2
+        beq XVISelectRanger
         ldx #0
         bit KnightDir
-        bmi PoseChosen
+        bmi XVISelectRecoil
         inx
         lda SwordWarn
         bne PoseChosen
         inx
         lda SwordStrike
         bne PoseChosen
-        jmp KnightWalkPick
+        ldx #3
+        lda KnightDir
+        and #4
+        bne PoseChosen
+        ldx #0
+        beq PoseChosen
+XVISelectRanger:
+        ldx #4
+        lda SwordWarn
+        beq XVIRangerNoDraw
+        inx
+        bne PoseChosen
+XVIRangerNoDraw:
+        lda SwordStrike
+        beq PoseChosen
+        ldx #6
+        bne PoseChosen
+XVISelectRecoil:
+        ldx #7
 PoseChosen:
-        lda EnemyArtLo,x
+        lda ExtraArtLo,x
         sta EnemyRowPtr
-        lda EnemyArtHi,x
+        lda ExtraArtHi,x
         sta EnemyRowPtr+1
-        ; Knight visual facing locks during warning/strike,
-        ; free chase and Ranger face toward player at other times.
+        cpx #7
+        beq IXLockedFace
+        cpx #4
+        bcc XVIKnightFace
+        jmp RangerFace
+XVIKnightFace:
         cpx #3
-        bcs RangerFace
+        beq NormalEnemyFace
         txa
-        bne IXLockedFace
-        bit KnightDir
-        bpl NormalEnemyFace
+        beq NormalEnemyFace
 IXLockedFace:
         lda KnightDir
         sta REFP1
@@ -718,18 +729,6 @@ FacingRight:
 IXFaceStore:
         sta REFP1
         rts
-RangerFace:
-        cpx #4
-        beq NormalEnemyFace ; bow draw faces its target
-        bcc RangerFleeFace
-        lda ArrowDX         ; after release keep the projectile's fixed facing
-        beq NormalEnemyFace
-        bmi FacingLeft
-        bpl FacingRight
-RangerFleeFace:
-        lda KnightDir
-        sta REFP1
-        jmp EdgeArt
 ; Additional F6 bank3 visible loop: M1 takes place of PF2 halo for these frames.
 ; Pre-frame arrow/halo disjointness guaranteed by bank2 tick.
         ds $F409-*,0      ; keep the original visible entry and following data fixed
@@ -758,10 +757,8 @@ HudLifeDigits:
         dc.b 0,0,0,0,0  ; blank leading glyph while FIRE replaces the score
 
         ORG $F459
-PF0Choices:
-        dc.b 0,$80,0
-PF1Choices:
-        dc.b 0,$E0,$3E
+XVISkraunCollapse:
+        dc.b $3C,$7E,$7E,$3C,$66,$24
 MinCX:  dc.b 0,8,12,20
 MaxCX:  dc.b 0,153,149,141
 MinCY:  dc.b 0,10,14,19
@@ -863,10 +860,9 @@ OrbAbsY:
 OrbDone:
         rts
 
-GateDispatch:
-        jmp VisibleGate
 FrameDispatch:
         lda Lives
+        ora Invulnerable
         bne FrameAdvance
         pla
         pla ; discard FrameDispatch return, result path owns the frame
@@ -930,7 +926,11 @@ XVBeforeOrb:
         lda Level
 XVSaveRendered:
         sta HaloRadius
+        lda Invulnerable
+        bmi XVSkipOrb
         jmp UpdateOrb
+XVSkipOrb:
+        rts
 AttackCooldownTotal: dc.b 72,96,120
 
 ; Source original R3 K1 exact eight bytes $18,$3C,$7E,$DB,$5A,$24,$66,$42,
@@ -1059,26 +1059,19 @@ GameBankReturn:
         lda $FFF9         ; F8: switch back to original graphics bank
         rts               ; fetched from bank 1 after hotspot
 MovementAllowed:
-        bit AttackState
-        bmi WaitingMotion
-        lda Lives
-        rts
-WaitingMotion:
-        lda #0
-        sta MotionDid
+        lda AttackState
+        ora Invulnerable
+        eor #$80
+        and #$80
         rts
         ORG $F6A0
 GameBankReset:
         lda $FFF9
         jmp $F000
         ORG $F6A8
-SelectEnemyArt:
-        jmp SelectEnemyArtImpl
-        ; 12B pointer table in F6AB..F6B6, physically outside F7A8 halo guard
-EnemyArtLo:
-        dc.b <K1NeutralBytes,<K1WarningBytes,<K1StrikeBytes,<R1NeutralBytes,<R1DrawBytes,<R1ReleaseBytes
-EnemyArtHi:
-        dc.b >K1NeutralBytes,>K1WarningBytes,>K1StrikeBytes,>R1NeutralBytes,>R1DrawBytes,>R1ReleaseBytes
+XVIRecoilBytes:
+        ; bottom-first 8x16 crouched/leaning silhouette: weapon lowered, helmet tilted.
+        dc.b $66,$66,$3C,$3C,$7E,$7E,$7C,$7C,$38,$38,$18,$18,$00,$00,$00,$00
         ORG $F6B8
 HudBankEnter:
         lda $FFF7
@@ -1277,28 +1270,12 @@ WorldPFIndex:
         ds 2,94
         ds 2,95
         ds 1,95
-IXClipP1:
-        lda HaloRowPtr+1
-        cmp #16
-        bne IXClipDone
-        ; PositionP1 uses logical X with a three-clock left offset.
-        ; Remove wrapped columns during edge entry, before reflection.
-        lda KnightX
-        cmp #3
-        bcc IXClipLeft
-        sbc #156
-        bcc IXClipDone
-        bcs IXClipIndex
-IXClipLeft:
-        lda #2
-        sec
-        sbc KnightX
-IXClipIndex:
-        tay
-        lda AuraLeftMasks,y
-        sta HaloRadius
-IXClipDone:
-        rts
+        ORG $F8E1
+RangerFleeFace:
+        lda KnightDir
+        sta REFP1
+        jmp EdgeArt
+        ds $F900-*,0  ; XVI-A: complete zero guard for low ArrowRowPtr
         ORG $F900
 ArrowSeedScan:
         ds 64,0
@@ -1308,10 +1285,10 @@ ArrowSeedCore:
         ORG $F9A0
 ExtraArtLo:
         dc.b <K1NeutralBytes,<K1WarningBytes,<K1StrikeBytes,<K1WalkBBytes
-        dc.b <R1NeutralBytes,<R1DrawBytes,<R1ReleaseBytes
+        dc.b <R1NeutralBytes,<R1DrawBytes,<R1ReleaseBytes,<XVIRecoilBytes
 ExtraArtHi:
         dc.b >K1NeutralBytes,>K1WarningBytes,>K1StrikeBytes,>K1WalkBBytes
-        dc.b >R1NeutralBytes,>R1DrawBytes,>R1ReleaseBytes
+        dc.b >R1NeutralBytes,>R1DrawBytes,>R1ReleaseBytes,>XVIRecoilBytes
         ORG $F9B2
 UpdateAttack:
         ; The release latch follows hardware even during RESET or loss.
@@ -1332,8 +1309,8 @@ FirePressed:
         lda Phase
         ora #$40
         sta Phase
-        lda Lives
-        beq AttackRadius
+        lda Invulnerable
+        bmi AttackRadius
         lda AttackState
         bmi StartWaitPress
         and #$7C
@@ -1437,9 +1414,9 @@ PauseP1Done:
         rts
         ORG $FDEC
 ExtraTint:
-        dc.b $0A,$2E,$46,$0A,0,0,0,0
+        dc.b $0A,$0A,$0A,$0A,0,0,0,0
         dc.b 0,0,0,0,0,0,0,0
-        dc.b $26,$2E,$46,$26
+        dc.b $26,$26,$26,$26
         ORG $FE00
 NewHaloSetup:
         lda #16
@@ -1504,7 +1481,7 @@ NewHaloSetup:
 AuraClip:
         jsr ClipAura
 AuraDone:
-        jmp IXClipP1
+        rts
 AuraHeights: dc.b 0,21,35,52
 AuraSize: dc.b 0,5,7,7
 AuraInputHalf: dc.b 0,8,14,32
@@ -1560,18 +1537,20 @@ HudAdvance:
 ; opposite diagonal directions cannot cancel travel. A stopped knight
 ; retains its last pose. ExactNeutralPair requires equal Y and an X
 ; gap divisible by 16, so both hardware copies select the same pose.
-KnightWalkPick:
-        lda KnightDir
-        and #4
-        beq KnightWalkA
-        lda #<K1WalkBBytes
-        sta EnemyRowPtr
-        lda #>K1WalkBBytes
-        sta EnemyRowPtr+1
+RangerFace:
+        cpx #5
+        beq XVIJumpNormalFace
+        bcc XVIRangerFleeJump
+        lda ArrowDX
+        beq XVIJumpNormalFace
+        bmi XVIJumpLeftFace
+        jmp FacingRight
+XVIJumpNormalFace:
         jmp NormalEnemyFace
-KnightWalkA:
-        ldx #0
-        jmp PoseChosen
+XVIJumpLeftFace:
+        jmp FacingLeft
+XVIRangerFleeJump:
+        jmp RangerFleeFace
         ORG $FEEC
 ; Reject values above the loaded TIM64T range if the INTIM read
 ; acknowledges an underflow between BIT and LDA.

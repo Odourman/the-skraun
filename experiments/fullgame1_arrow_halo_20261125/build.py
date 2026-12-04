@@ -8,8 +8,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "arrow_halo_romdev4"
 OUT.mkdir(parents=True, exist_ok=True)
-EXPECTED = "2038d0f96d90bee13d6595ff4a0e0df5023eb52ee6ad030c8fb1a493765add5b"  # XV experimental; exact SHA is recorded by CI, freeze only after acceptance
-FROZEN_BASE = "f798dc1e25063c82b581b69320a130d186c5e2ba"
+EXPECTED = "c581d691c2fd5c2f184b5ace6b402943d297295ec7f78d14cba7d57704149cac"  # XVI-D2 developer checkpoint
+FROZEN_BASE = "76636a11ee449459cc3fedc9fb88c00abf3f43f6"
 parts = []
 usage = []
 for n in range(4):

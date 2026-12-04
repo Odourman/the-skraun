@@ -199,30 +199,40 @@ RefineClear:
         lda #1
         rts
 
-AuraMaxXLevel3:
-        dc.b 135,135,139,139,143,143,147,147,147,147,151,151
-        dc.b 151,151,151,151,155,155,155,155,155,155,155,155
-        dc.b 155,155,155,155,155,155,155,155,155,155,155,155
-        dc.b 155,155,155,155,155,155,155,155,155,155,151,151
-        dc.b 151,151,151,151,147,147,147,147,143,143,139,139
-        dc.b 135,135,0
+; XVI reclaimed obsolete max-table segment.
+IXEntryGate:
+        lda K1Rest,x
+        and #$FC
+        cmp #$70
+        bne XVICombatGate
+        jmp IXEntryTick
+XVICombatGate:
+        jmp IXKnightCombat
+IXAxisCadence: dc.b 1,1,1,1,0,1,0,1
         ORG $F100
 ActorEntry:
         lda ScratchY
         beq ActorsRunning
         cmp #2
         beq ActorsRespawning
+        cmp #3
+        beq ActorsFrozen
         jmp ActorInitialize
         nop
         nop
         nop
 ActorsRespawning:
         jsr RepositionSurvivors
+ActorsFrozen:
         jsr ChooseP1
         jmp AuxiliaryReturn
 ActorsRunning:
         jsr Knight1Tick
+        lda Invuln
+        bmi ActorsFrozen
         jsr Knight2Tick
+        lda Invuln
+        bmi ActorsFrozen
         jsr RangerTick
         jsr ReserveTick
         jsr ChooseP1
@@ -266,8 +276,9 @@ Knight2Tick:
         ldx #7
 KnightTick:
         lda K1Alive,x
-        bne KnightExists
-        rts
+        beq KnightReturn
+        bpl KnightExists
+        jmp XVIKnightCorpse
 KnightExists:
         jmp IXEntryGate
 IXKnightCombat:
@@ -291,11 +302,7 @@ IXKnightCombat:
         jsr QueueSound
         jmp KnockBankEnter
 KnightDefeated:
-        lda #0
-        sta K1Rest,x
-        sta K1Facing,x
-        sta K1Alive,x
-        jmp AwardKnight
+        jmp XVIKnightKilled
 KnightTimer:
         lda K1Warn,x
         beq KnightTryStrike
@@ -497,29 +504,23 @@ KnightOut:
         lda #0
         rts
 KnightWithinHalo:
-        ; The P1 artwork is offset within its 8 clocks. Decode real
-        ; facing as SelectEnemyArtImpl does, including the locked poses.
         lda K1Warn,x
         ora K1Strike,x
-        bne KnightBodyLocked
+        bne XVIKnightLocked
         lda K1Facing,x
-        bmi KnightBodyLocked
+        bmi XVIKnightLocked
         lda K1X,x
         cmp PlayerX
-        bcc KnightBodyRight
-        bcs KnightBodyLeft
-KnightBodyLocked:
+        lda #0
+        bcc XVIKnightFace
+        lda #8
+        bne XVIKnightFace
+XVIKnightLocked:
         lda K1Facing,x
         and #8
-        beq KnightBodyRight
-KnightBodyLeft:
-        lda #2
-        bne KnightBodyOffset
-KnightBodyRight:
-        lda #$FF
-KnightBodyOffset:
-        clc
-        adc K1X,x
+XVIKnightFace:
+        sta ScratchMax
+        lda K1X,x
         ldy K1Y,x
         jmp BodyWithinAura
         ds $F314-*,0
@@ -600,7 +601,7 @@ DamagePlayer:
         bne DamageDone
         sta HaloRadius        ; A=0: invalidate snapshot before another actor
         sta HaloFrames        ; cancel old cast on actual damage, including respawn
-        lda #36
+        lda #$44          ; four reaction frames, then 32 invulnerable
         sta Invuln
         lda #$C0
         jsr QueueSound
@@ -618,79 +619,44 @@ DamageLife:
         lda #$E0
         jsr QueueSound
 LifeRemains:
-        lda #$BC          ; respawn flag plus 60 frame protection
+        lda #$90          ; 16 physical frames of death at original position
         sta Invuln
-        lda #80
-        sta PlayerX
-        lda #88
-        sta PlayerY
         rts
 
-AuraMaxXLevel12:
-        dc.b 129,129,131,131,131,133,133,133,133,133,133,133
-        dc.b 133,133,133,133,133,133,133,133,133,133,133,133
-        dc.b 133,133,131,131,131,129,129,129,133,133,137,137
-        dc.b 137,137,137,141,141,141,141,141,141,141,141,141
-        dc.b 141,141,141,141,141,141,141,141,141,141,141,141
-        dc.b 141,141,141,141,141,141,141,141,137,137,137,137
-        dc.b 137,133,133,129
-        ORG $F400
-; Exact neutral dual-knight copies. Only when Y, facing, neutral art and
-; spacing match the hardware. Never enable duplicates with an active M1.
-; Ranger scheduling remains intact; it is never replaced with a copy.
-ExactNeutralPair:
-        sta ScratchMax
-        lda #$10
-        sta NUSIZ1
-        lda ScratchMax
-        cmp #2
-        bcs PairReturn
+; XVI: hit tables moved to bank2; reclaim this area for later combat state.
+XVIRangerContact:
+        lda RDraw
+        bne XVIRangerAimFace
+        lda RRelease
+        beq XVIRangerStoredFace
         lda ArrowDX
-        bne PairReject
-        lda K1Alive
-        beq PairReject
-        lda K2Alive
-        beq PairReject
-        lda K1Rest
-        and #$FC
-        cmp #$70
-        beq PairReject
-        lda K2Rest
-        and #$FC
-        cmp #$70
-        beq PairReject
-        ldx #0
-        lda K2X
-        sec
-        sbc K1X
-        bcs PairGap
-        eor #$FF
-        clc
-        adc #1
-        inx
-PairGap:
-        ldy #$11
-        cmp #16
-        beq PairAccept
-        ldy #$12
-        cmp #32
-        beq PairAccept
-        ldy #$14
-        cmp #64
-        bne PairReject
-PairAccept:
-        jsr PairSampleY
-        bne PairReject
-        jsr PairCompatiblePose
-        bne PairReject
+        beq XVIRangerStoredFace
+        bmi XVIRangerLeft
+        bpl XVIRangerRight
+XVIRangerAimFace:
+        lda RX
+        cmp PlayerX
+        bcs XVIRangerLeft
+XVIRangerRight:
+        lda #1
+        bne XVIRangerFaceReady
+XVIRangerLeft:
+        lda #9
+        bne XVIRangerFaceReady
+XVIRangerStoredFace:
+        lda RAlive
+        and #8
+        ora #1
+XVIRangerFaceReady:
+        sta ScratchMax
+        lda RX
+        ldy RY
+        jmp BodyWithinAura
+ExactNeutralPair:
+        ; Distinct armour colours cannot share COLUP1 via NUSIZ copies.
+        ldy #$10
         sty NUSIZ1
-        txa
-PairReturn:
         rts
-PairReject:
-        lda ScratchMax
-        rts
-
 ; Warning masks share locked facing, fixed tint and identical 16 source rows.
 ; Neutral masks face the player and are only paired when on the same side.
 DuelNear: dc.b 0,12,19,28
@@ -743,6 +709,78 @@ RangerPress:
         jmp RangerAimWindow
 
 DuelPressNear: dc.b 0,6,12,22
+XVIKnightKilled:
+        lda #$8C
+        sta K1Alive,x
+        lda #0
+        sta K1Rest,x
+        sta K1Warn,x
+        sta K1Strike,x
+        lda K1Facing,x
+        and #8
+        sta K1Facing,x
+        lda #$40
+        jmp QueueSound
+XVIKnightCorpse:
+        dec K1Alive,x
+        lda K1Alive,x
+        cmp #$80
+        bne XVICorpseDone
+        lda #0
+        sta K1Alive,x
+        jmp AwardKnight
+XVICorpseDone:
+        rts
+XVIRangerKilled:
+        lda RAlive
+        and #8
+        ora #$81
+        sta RAlive
+        lda #12
+        sta RCool
+        lda #0
+        sta ArrowDX
+        sta ArrowDY
+        sta RDraw
+        sta RRelease
+        lda #$50
+        jmp QueueSound
+XVIRangerCorpse:
+        dec RCool
+        bne XVICorpseDone
+        lda #0
+        sta RAlive
+        jmp AwardRanger
+XVIFLankTarget:
+        lda K2X
+        sec
+        sbc PlayerX
+        clc
+        adc #12
+        cmp #25
+        bcc XVIFLankDirect
+        lda K1Alive
+        beq XVIFLankDirect
+        bmi XVIFLankDirect
+        ldy Stage
+        lda K1Y
+        cmp PlayerY
+        bcc XVIFLankDown
+        lda PlayerY
+        sec
+        sbc XVIFlankOffset,y
+        bcs XVIFLankReturn
+        bcc XVIFLankDirect
+XVIFLankDown:
+        lda PlayerY
+        clc
+        adc XVIFlankOffset,y
+XVIFLankReturn:
+        rts
+XVIFLankDirect:
+        lda PlayerY
+        rts
+XVIFlankOffset: dc.b 0,5,6,7,8,9,10,11,12
         ORG $F4B9
 ; HEALTH IV: direct entry saves 3 cycles; this JMP restores that cost.
 ; The original init return + caller JMP costs 9 cycles; keep that envelope.
@@ -1053,27 +1091,6 @@ ROMVIIWaitRest:
 SelectVisibleActor:
         ; XV-B: P1 is no longer borrowed by L3 magic. Schedule every frame.
         jmp AdaptiveSelect
-XVHalfHit:
-        ; A is biased signed core-centre dx and full-aura interval passed.
-        ; The half seam is the inherited P0/P1 boundary near dx=-4/-3.
-        ; Each side receives one sample per two frames; a 3px core can
-        ; intersect either side across the seam. Verify with pixel oracle.
-        bcs XVHalfMiss
-        sta ScratchMin
-        lda FrameCount
-        lsr
-        lda ScratchMin
-        bcc XVRightHalfHit
-        cmp #127
-        rts
-XVRightHalfHit:
-        cmp #125
-        bcc XVHalfMiss
-        clc
-        rts
-XVHalfMiss:
-        sec
-        rts
         ORG $F6C3
 ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
 AuxiliaryEntryTrampoline:
@@ -1088,10 +1105,7 @@ AuxiliaryReturn:
 ; All original collision fallbacks and X pursuit remain in force.
 PairTargetY:
         ; Fixed shoulder offset: no abrupt low-flank target switch.
-        lda PlayerY
-        clc
-        adc #5
-        rts
+        jmp XVIFLankTarget
 IXGaitIfMoved:
         lda K1X,x
         cmp ScratchMin
@@ -1106,11 +1120,20 @@ IXGaitStep:
         sta K1Facing,x
 IXGaitDone:
         rts
+        ORG $F6EE
+XVIContactEnter:
+        lda $FFF8
+        ORG $F6F7
+XVIContactReturn:
+        rts
         ORG $F700
 
 RangerTick:
         lda RAlive
         beq RangerDoneEarly
+        bpl XVIAliveRanger
+        jmp XVIRangerCorpse
+XVIAliveRanger:
         and #1
         bne RangerExists
         jmp RangerAway
@@ -1135,32 +1158,12 @@ RangerExists:
 RangerHaloCheck:
         ; Ranger's body is centred between native P1 columns 3 and 4
         ; in its neutral, draw and release poses. Use their shared core.
-        lda RX
-        ldy RY
-        jsr BodyWithinAura
+        jsr XVIRangerContact
         bcs RangerTimers
-        lda #0
-        sta RAlive
-        jmp AwardRanger
+        jmp XVIRangerKilled
         ; Keep existing Ranger timing probes and movement entry addresses.
         ORG $F738
-PairCompatiblePose:
-        lda K1Strike
-        ora K2Strike
-        bne PairPoseDone
-        lda K1Warn
-        beq PairNeitherWarn
-        lda K2Warn
-        beq PairPoseFail
-        lda K1Facing
-        cmp K2Facing
-        rts
-PairNeitherWarn:
-        jmp PairPoseFail ; neutral armour differs, NUSIZ copies share COLUP1
-PairPoseFail:
-        lda #1
-PairPoseDone:
-        rts
+; XVI: obsolete equal-tint copy eligibility removed.
         ds $F751-*,0
 RangerTimers:
         jmp RangerTactics
@@ -1355,64 +1358,54 @@ ChooseK1:
         lda K1X
         sta KnightX
         lda K1Alive
+        bmi XVIK1Snapshot
         lda K1Warn
+XVIK1Snapshot:
         sta SwordWarn
         lda K1Strike
         sta SwordStrike
         lda K1Facing
         sta KnightDir
-        lda K1Strike
-        beq K1WarnTint
-        lda #$46       ; warm bright strike cue while dangerous
-        bne K1ColorDone
-K1WarnTint:
-        lda K1Warn
-        beq K1NeutralTint
-        lda #$2E       ; stable golden 24f sword telegraph
-        bne K1ColorDone
-K1NeutralTint:
-        lda #$0A       ; logical slot 1 steel armour
-K1ColorDone:
+        lda #$0A
         sta COLUP1
-        lda #170          ; preload P1 for next physical row via VDELP1
+        lda #170
         sec
         sbc K1Y
-        and #$FE  ; repeat the original B2 visor sampling parity
+        and #$FE
         sta EnemyBottom
         rts
 ChooseK2:
         lda K2X
         sta KnightX
         lda K2Alive
+        bmi XVIK2Snapshot
         lda K2Warn
+XVIK2Snapshot:
         sta SwordWarn
         lda K2Strike
         sta SwordStrike
         lda K2Facing
         sta KnightDir
-        lda K2Strike
-        beq K2WarnTint
-        lda #$46       ; warm bright strike cue while dangerous
-        bne K2ColorDone
-K2WarnTint:
-        lda K2Warn
-        beq K2NeutralTint
-        lda #$2E       ; stable golden 24f sword telegraph
-        bne K2ColorDone
-K2NeutralTint:
-        lda #$26       ; logical slot 2 bronze armour
-K2ColorDone:
+        lda #$26
         sta COLUP1
-        lda #170          ; preload P1 for next physical row via VDELP1
+        lda #170
         sec
         sbc K2Y
-        and #$FE  ; repeat the original B2 visor sampling parity
+        and #$FE
         sta EnemyBottom
         rts
 ChooseRanger:
         lda RX
         sta KnightX
         lda RAlive
+        bpl XVIChooseLiveRanger
+        lda RCool
+        ora #$80
+        sta SwordWarn
+        lda #0
+        sta SwordStrike
+        beq RangerPoseReady
+XVIChooseLiveRanger:
         cmp #$10
         bcc RangerNormalPose
         lda #0
@@ -1439,8 +1432,6 @@ RangerPoseReady:
 
 AwardKnight:
         ldx #100
-        lda #$40
-        jsr QueueSound
         jmp AwardAny
 AwardRanger:
         lda #0
@@ -1466,8 +1457,6 @@ ReserveRanger:
         rts
 AwardRangerNoReserve:
         ldx #250
-        lda #$50
-        jsr QueueSound
 AwardAny:
         stx ScratchIX
         ; Two packed BCD bytes plus the high digit; +100 or +250.
@@ -1679,55 +1668,8 @@ ASRRNext:
 ; actor/player separation is under 160 clocks, accepted |dx| <=31.
 BodyWithinAura:
         sta ScratchMin
-        tya
-        sec
-        sbc PlayerY
-        ldy Level
-        clc
-        adc AuraBodyYBias,y
-        cmp AuraBodyYCount,y
-        bcs AuraBodyMiss
-        adc AuraBodyOffset,y
-        tay
-        lda ScratchMin
-        sec
-        sbc PlayerX
-        eor #$80
-        cmp AuraMinX,y
-        bcc AuraBodyMiss
-        cpy #76
-        bcs AuraBodyL3
-        cmp AuraMaxXLevel12,y
-        rts
-AuraBodyL3:
-        cmp AuraMaxXLevel3-76,y
-        jmp XVHalfHit
-AuraBodyMiss:
-        sec
-        rts
-AuraBodyYBias: dc.b 0,15,22,30
-AuraBodyYCount: dc.b 0,31,45,63
-AuraBodyOffset: dc.b 0,0,31,76
-AuraMinX:
-        dc.b 121,121,119,119,119,117,117,117,117,117,117,117
-        dc.b 117,117,117,117,117,117,117,117,117,117,117,117
-        dc.b 117,117,119,119,119,121,121,123,119,119,115,115
-        dc.b 115,115,115,111,111,111,111,111,111,111,111,111
-        dc.b 111,111,111,111,111,111,111,111,111,111,111,111
-        dc.b 111,111,111,111,111,111,111,111,115,115,115,115
-        dc.b 115,119,119,123,117,117,113,113,109,109,105,105
-        dc.b 105,105,101,101,101,101,101,101,97,97,97,97
-        dc.b 97,97,97,97,97,97,97,97,97,97,97,97
-        dc.b 97,97,97,97,97,97,97,97,97,97,97,97
-        dc.b 97,97,101,101,101,101,101,101,105,105,105,105
-        dc.b 109,109,113,113,117,117,255
-
-IXEntryGate:
-        lda K1Rest,x
-        and #$FC
-        cmp #$70
-        beq IXEntryTick
-        jmp IXKnightCombat
+        sty ScratchY
+        jmp XVIContactEnter
 IXEntryTick:
         lda K1Rest,x
         and #3
@@ -1763,7 +1705,6 @@ IXEntryFull:
         sta K1Rest,x
 IXEntryDone:
         jmp IXGaitStep
-IXAxisCadence: dc.b 1,0,1,1,0,1,0,1
         ORG $FC00
 RepositionSurvivors:
         lda #0
@@ -2349,8 +2290,8 @@ IXSpawnSelected:
 IXEntryX: dc.b 0,159,64,64,0,159,72,72,0,159,80,80,0,159,88,88
 IXEntryY: dc.b 64,64,244,178,76,76,244,178,88,88,244,178,104,104,244,178
 RangerColors: dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
-RangerCooldowns: dc.b 0,72,72,60,60,48,48,36,36
-KnightRestByLevel: dc.b 0,12,9,6
+RangerCooldowns: dc.b 0,66,60,54,48,42,36,32,28
+KnightRestByLevel: dc.b 0,10,7,5
 KnightAttackBit: dc.b 1,0,0,0,0,0,0,2
         ORG $FFE0
 ; Tail gateway: current KnightTick return address remains on stack.
