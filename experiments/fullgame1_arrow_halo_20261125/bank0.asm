@@ -200,12 +200,12 @@ RefineClear:
         rts
 
 AuraMaxXLevel3:
-        dc.b 127,135,135,139,139,143,143,147,147,147,147,151
-        dc.b 151,151,151,151,151,155,155,155,155,155,155,155
+        dc.b 135,135,139,139,143,143,147,147,147,147,151,151
+        dc.b 151,151,151,151,155,155,155,155,155,155,155,155
         dc.b 155,155,155,155,155,155,155,155,155,155,155,155
-        dc.b 155,155,155,155,155,155,155,155,155,155,155,151
-        dc.b 151,151,151,151,151,147,147,147,147,143,143,139
-        dc.b 139,135,135
+        dc.b 155,155,155,155,155,155,155,155,155,155,151,151
+        dc.b 151,151,151,151,147,147,147,147,143,143,139,139
+        dc.b 135,135,0
         ORG $F100
 ActorEntry:
         lda ScratchY
@@ -271,7 +271,7 @@ KnightTick:
 KnightExists:
         jmp IXEntryGate
 IXKnightCombat:
-        lda HaloFrames
+        lda HaloRadius        ; XV: eligible already-rendered aura, not newly armed FIRE
         beq KnightTimer
         lda KnightAttackBit,x
         bit AttackState
@@ -598,6 +598,8 @@ SwordNextObstacle:
 DamagePlayer:
         lda Invuln
         bne DamageDone
+        sta HaloRadius        ; A=0: invalidate snapshot before another actor
+        sta HaloFrames        ; cancel old cast on actual damage, including respawn
         lda #36
         sta Invuln
         lda #$C0
@@ -1049,26 +1051,29 @@ ROMVIIWaitRest:
         rts
 
 SelectVisibleActor:
-        lda Level
-        cmp #3
-        bne ROMVIINormalSelect
-        lda HaloFrames
-        beq ROMVIINormalSelect
-        ; L3 uses P1 on odd frames. The next visible actor frame is even.
-        ; Advance the cursor only for a frame where it will show an actor.
-        lda FrameCount
-        and #1
-        bne ROMVIILiveAuraFrame
-        lda DrawSlot
-        cmp #3
-        bcc ROMVIIKeepSlot
-        lda #0
-ROMVIIKeepSlot:
-        rts
-ROMVIILiveAuraFrame:
-        jmp ASRoundRobin
-ROMVIINormalSelect:
+        ; XV-B: P1 is no longer borrowed by L3 magic. Schedule every frame.
         jmp AdaptiveSelect
+XVHalfHit:
+        ; A is biased signed core-centre dx and full-aura interval passed.
+        ; The half seam is the inherited P0/P1 boundary near dx=-4/-3.
+        ; Each side receives one sample per two frames; a 3px core can
+        ; intersect either side across the seam. Verify with pixel oracle.
+        bcs XVHalfMiss
+        sta ScratchMin
+        lda FrameCount
+        lsr
+        lda ScratchMin
+        bcc XVRightHalfHit
+        cmp #127
+        rts
+XVRightHalfHit:
+        cmp #125
+        bcc XVHalfMiss
+        clc
+        rts
+XVHalfMiss:
+        sec
+        rts
         ORG $F6C3
 ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
 AuxiliaryEntryTrampoline:
@@ -1112,7 +1117,7 @@ RangerTick:
 RangerDoneEarly:
         rts
 RangerExists:
-        lda HaloFrames
+        lda HaloRadius        ; XV: same rendered attack transaction
         beq RangerTimers
         ; Non-combat during partial traversal and entry. Full visible approach is hittable.
         lda RAlive
@@ -1696,7 +1701,7 @@ BodyWithinAura:
         rts
 AuraBodyL3:
         cmp AuraMaxXLevel3-76,y
-        rts
+        jmp XVHalfHit
 AuraBodyMiss:
         sec
         rts
@@ -1715,7 +1720,7 @@ AuraMinX:
         dc.b 97,97,97,97,97,97,97,97,97,97,97,97
         dc.b 97,97,97,97,97,97,97,97,97,97,97,97
         dc.b 97,97,101,101,101,101,101,101,105,105,105,105
-        dc.b 109,109,113,113,117,117,125
+        dc.b 109,109,113,113,117,117,255
 
 IXEntryGate:
         lda K1Rest,x

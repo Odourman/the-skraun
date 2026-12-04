@@ -476,7 +476,10 @@ KBStoreFacing:
 KnockSteps: dc.b 0,$9E,$A4,$AA
         ORG $F37A
 ApplySwordDamage:
-        ; Never hurt player from knight body contact.
+        ; XV: cancel old cast on actual projectile damage / relocation.
+        lda #0
+        sta HaloFrames
+        sta HaloRadius
         lda #60          ; GAMEPLAY-5 C: ~1s real invulnerability
         sta Invulnerable
         lda #$C0

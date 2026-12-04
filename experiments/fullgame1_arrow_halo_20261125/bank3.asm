@@ -383,7 +383,7 @@ VisibleDone:
         nop
         lda #34
         sta TIM64T
-        jsr UpdateOrb
+        jsr XVBeforeOrb
         jsr UpdateAttack
         jsr GameBankEnter ; F8 gameplay tick in overscan ONLY
 OrbXPlaced:
@@ -920,14 +920,18 @@ OrbTolX:
         dc.b 0,6,10,0
 OrbTolY:
         dc.b 0,10,14,0
-RadiusTable:
-        dc.b 0,8,16,32
-HaloSound:
-        dc.b 0,$10,$20,$30
-HaloMaskTable:
-        dc.b 0,$03,$1F,$FF
-HaloBaseLo: dc.b 0,$B0,$C0,$D0
-HaloBaseHi: dc.b 0,$F7,$FA,$FD
+; XV: reuse 20 bytes of dead legacy radius / PF-halo tables.
+; $A0 is no longer a logical radius: outside visible time it is the level
+; of an already-rendered aura (zero for no aura). No new RIOT allocation.
+XVBeforeOrb:
+        ; XV-B: P0 draws some aura on every active physical frame.
+        lda HaloFrames
+        beq XVSaveRendered
+        lda Level
+XVSaveRendered:
+        sta HaloRadius
+        jmp UpdateOrb
+AttackCooldownTotal: dc.b 72,96,120
 
 ; Source original R3 K1 exact eight bytes $18,$3C,$7E,$DB,$5A,$24,$66,$42,
 ; each displayed twice, in decreasing scanline X index order.
@@ -1029,12 +1033,16 @@ AttackCooldownTick:
 CooldownTickDone:
         rts
 AttackRadiusImpl:
-        ldx Level
-        lda RadiusTable,x
+        ; Orb may have grown Skraun after the rendered image. Do not hit
+        ; with the new radius until that geometry is actually displayed.
+        lda HaloRadius
+        cmp Level
+        beq XVKeepRendered
+        lda #0
         sta HaloRadius
+XVKeepRendered:
         rts
-AttackCooldownTotal:
-        dc.b 0,72,96,120       ; 12 active + 6/12/18 recovery frames
+HaloSound: dc.b $10,$20,$30
         ds $F680-*,0
         ORG $F680
 GameBankEnter:
@@ -1332,12 +1340,12 @@ FirePressed:
         bne AttackRadius
 FreshAttack:
         ldx Level
-        lda AttackCooldownTotal,x
+        lda AttackCooldownTotal-1,x
         sta AttackState
         lda #12
         sta HaloFrames
         ldx Level
-        lda HaloSound,x
+        lda HaloSound-1,x
         cmp SoundFrames
         bcc AttackRadius
         sta SoundFrames
@@ -1443,11 +1451,9 @@ NewHaloSetup:
         sta HaloRadius         ; P1 mask; UpdateAttack restores radius before logic
         lda #0
         sta ENAM0
+        sta $0B              ; REFP0: body masks are already mirrored in ROM
         jsr SuppressPauseP1
         lda HaloFrames
-        beq AuraDone
-        lda FrameCount
-        and #1
         beq AuraDone
         ldx Level
         lda AuraHeights,x
@@ -1474,22 +1480,27 @@ NewHaloSetup:
         sta RenderX
         cpx #3
         bne AuraClip
-        lda SpriteHeight
-        sta HaloRowPtr+1
-        lda RenderBottom
-        sta EnemyBottom
-        lda #$17
-        sta NUSIZ1
+        ; L3: alternate original left and reflected right P0 halves on
+        ; successive physical frames. P1 remains an enemy on both.
+        lda FrameCount
+        and #1
+        bne AuraClip
         lda #8
-        sta REFP1
-        lda #$2E
-        sta COLUP1
-        lda GfxPtr
-        sta EnemyRowPtr
-        lda GfxPtr+1
-        sta EnemyRowPtr+1
+        sta $0B              ; REFP0
         lda PlayerX
-        sta ArrowRowPtr
+        sta RenderX
+        sec
+        sbc AuraRightLimit,x
+        bcc AuraDone
+        beq AuraDone
+        sec
+        sbc #1
+        lsr
+        lsr
+        tay
+        lda AuraLeftMasks,y
+        sta HaloRowPtr       ; reflected P0 right-edge clip
+        bne AuraDone
 AuraClip:
         jsr ClipAura
 AuraDone:
@@ -1644,6 +1655,8 @@ AuraLeftIndex:
         adc #160             ; signed position encoded modulo TIA width
         sta RenderX
 AuraRightCheck:
+        cpx #3               ; only the left L3 half reaches this routine
+        beq AuraClipDone     ; do not change the enemy mask on the right
         lda PlayerX
         sec
         sbc AuraRightLimit,x
@@ -1654,11 +1667,6 @@ AuraRightCheck:
         lsr
         lsr
         tay
-        cpx #3
-        bne AuraRightP0
-        lda AuraLeftMasks,y  ; reflected P1: clear far right columns
-        sta HaloRadius
-        rts
 AuraRightP0:
         lda #$FE             ; only L2 can reach this path (one column)
         sta HaloRowPtr
