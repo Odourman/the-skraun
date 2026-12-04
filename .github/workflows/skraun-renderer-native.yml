@@ -30,21 +30,8 @@ jobs:
             LD_PRELOAD="$artifacts/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 \
             -threads 0 -vsync 0 -video software -fullscreen 0 "$rom" >"$artifacts/stella.log" 2>&1 || result=$?
           test "$result" -eq 0 || test "$result" -eq 124
-          python3 - "$artifacts" <<'PY'
-          import pathlib, re, sys
-          out = pathlib.Path(sys.argv[1])
-          log = (out / "stella.log").read_text()
-          synchronized = [
-              (int(frame), int(scan) + 3)
-              for frame, scan in re.findall(r"^WTrap\[00\]:\s+(\d+)\s+(\d+) .*\| 3/f05b ", log, re.M)
-              if int(frame) >= 2
-          ]
-          assert len(synchronized) >= 633, len(synchronized)
-          assert all(lines == 262 for _, lines in synchronized), [x for x in synchronized if x[1] != 262]
-          session = (out / "session.txt").read_text().replace("\n", "")
-          assert re.search(r"print _scanEnd.*?#\s*262", session), session
-          print(f"{len(synchronized)} synchronized frames, all 262 lines")
-          PY
+          python3 docs/romdev_final/ci/xiii_native_check.py "$artifacts" \
+            build/arrow_halo_romdev4/bank3.lst "$rom"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

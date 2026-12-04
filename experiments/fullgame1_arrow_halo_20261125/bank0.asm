@@ -1530,7 +1530,7 @@ NoExtraLife:
         lda StageKills
         cmp KillsNeed
         bcc AwardDone
-        lda #90
+        lda #60
         sta StagePause
         lda #$60
         jsr QueueSound
