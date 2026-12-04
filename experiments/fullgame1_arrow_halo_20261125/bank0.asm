@@ -271,7 +271,7 @@ KnightTick:
 KnightExists:
         jmp IXEntryGate
 IXKnightCombat:
-        lda HaloFrames
+        lda HaloRadius        ; XV: eligible already-rendered aura, not newly armed FIRE
         beq KnightTimer
         lda KnightAttackBit,x
         bit AttackState
@@ -598,6 +598,8 @@ SwordNextObstacle:
 DamagePlayer:
         lda Invuln
         bne DamageDone
+        sta HaloRadius        ; A=0: invalidate snapshot before another actor
+        sta HaloFrames        ; cancel old cast on actual damage, including respawn
         lda #36
         sta Invuln
         lda #$C0
@@ -1112,7 +1114,7 @@ RangerTick:
 RangerDoneEarly:
         rts
 RangerExists:
-        lda HaloFrames
+        lda HaloRadius        ; XV: same rendered attack transaction
         beq RangerTimers
         ; Non-combat during partial traversal and entry. Full visible approach is hittable.
         lda RAlive
