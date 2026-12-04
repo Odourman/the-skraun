@@ -1051,26 +1051,28 @@ ROMVIIWaitRest:
         rts
 
 SelectVisibleActor:
-        lda Level
-        cmp #3
-        bne ROMVIINormalSelect
-        lda HaloFrames
-        beq ROMVIINormalSelect
-        ; L3 uses P1 on odd frames. The next visible actor frame is even.
-        ; Advance the cursor only for a frame where it will show an actor.
-        lda FrameCount
-        and #1
-        bne ROMVIILiveAuraFrame
-        lda DrawSlot
-        cmp #3
-        bcc ROMVIIKeepSlot
-        lda #0
-ROMVIIKeepSlot:
-        rts
-ROMVIILiveAuraFrame:
-        jmp ASRoundRobin
-ROMVIINormalSelect:
+        ; XV-B: P1 is no longer borrowed by L3 magic. Schedule every frame.
         jmp AdaptiveSelect
+XVHalfHit:
+        ; A is biased signed core-centre dx and full-aura interval passed.
+        ; The half seam is the inherited P0/P1 boundary near dx=-4/-3.
+        ; Each side receives one sample per two frames; a 3px core can
+        ; intersect either side across the seam. Verify with pixel oracle.
+        sta ScratchMin
+        lda FrameCount
+        lsr
+        lda ScratchMin
+        bcc XVRightHalfHit
+        cmp #126
+        rts
+XVRightHalfHit:
+        cmp #124
+        bcc XVHalfMiss
+        clc
+        rts
+XVHalfMiss:
+        sec
+        rts
         ORG $F6C3
 ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
 AuxiliaryEntryTrampoline:
@@ -1698,7 +1700,8 @@ BodyWithinAura:
         rts
 AuraBodyL3:
         cmp AuraMaxXLevel3-76,y
-        rts
+        bcs AuraBodyMiss
+        jmp XVHalfHit
 AuraBodyMiss:
         sec
         rts
