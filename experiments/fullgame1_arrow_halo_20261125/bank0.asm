@@ -1058,6 +1058,7 @@ XVHalfHit:
         ; The half seam is the inherited P0/P1 boundary near dx=-4/-3.
         ; Each side receives one sample per two frames; a 3px core can
         ; intersect either side across the seam. Verify with pixel oracle.
+        bcs XVHalfMiss
         sta ScratchMin
         lda FrameCount
         lsr
@@ -1700,7 +1701,6 @@ BodyWithinAura:
         rts
 AuraBodyL3:
         cmp AuraMaxXLevel3-76,y
-        bcs AuraBodyMiss
         jmp XVHalfHit
 AuraBodyMiss:
         sec
