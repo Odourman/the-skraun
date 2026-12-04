@@ -924,10 +924,8 @@ OrbTolY:
 ; $A0 is no longer a logical radius: outside visible time it is the level
 ; of an already-rendered aura (zero for no aura). No new RIOT allocation.
 XVBeforeOrb:
+        ; XV-B: P0 draws some aura on every active physical frame.
         lda HaloFrames
-        beq XVSaveRendered
-        lda FrameCount
-        and #1
         beq XVSaveRendered
         lda Level
 XVSaveRendered:
@@ -1453,11 +1451,9 @@ NewHaloSetup:
         sta HaloRadius         ; P1 mask; UpdateAttack restores radius before logic
         lda #0
         sta ENAM0
+        sta $0B              ; REFP0: body masks are already mirrored in ROM
         jsr SuppressPauseP1
         lda HaloFrames
-        beq AuraDone
-        lda FrameCount
-        and #1
         beq AuraDone
         ldx Level
         lda AuraHeights,x
@@ -1484,22 +1480,27 @@ NewHaloSetup:
         sta RenderX
         cpx #3
         bne AuraClip
-        lda SpriteHeight
-        sta HaloRowPtr+1
-        lda RenderBottom
-        sta EnemyBottom
-        lda #$17
-        sta NUSIZ1
+        ; L3: alternate original left and reflected right P0 halves on
+        ; successive physical frames. P1 remains an enemy on both.
+        lda FrameCount
+        and #1
+        bne AuraClip
         lda #8
-        sta REFP1
-        lda #$2E
-        sta COLUP1
-        lda GfxPtr
-        sta EnemyRowPtr
-        lda GfxPtr+1
-        sta EnemyRowPtr+1
+        sta $0B              ; REFP0
         lda PlayerX
-        sta ArrowRowPtr
+        sta RenderX
+        sec
+        sbc AuraRightLimit,x
+        bcc AuraDone
+        beq AuraDone
+        sec
+        sbc #1
+        lsr
+        lsr
+        tay
+        lda AuraLeftMasks,y
+        sta HaloRowPtr       ; reflected P0 right-edge clip
+        bne AuraDone
 AuraClip:
         jsr ClipAura
 AuraDone:
@@ -1654,6 +1655,8 @@ AuraLeftIndex:
         adc #160             ; signed position encoded modulo TIA width
         sta RenderX
 AuraRightCheck:
+        cpx #3               ; only the left L3 half reaches this routine
+        beq AuraClipDone     ; do not change the enemy mask on the right
         lda PlayerX
         sec
         sbc AuraRightLimit,x
@@ -1664,11 +1667,6 @@ AuraRightCheck:
         lsr
         lsr
         tay
-        cpx #3
-        bne AuraRightP0
-        lda AuraLeftMasks,y  ; reflected P1: clear far right columns
-        sta HaloRadius
-        rts
 AuraRightP0:
         lda #$FE             ; only L2 can reach this path (one column)
         sta HaloRowPtr
