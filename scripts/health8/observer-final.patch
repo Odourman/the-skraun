@@ -1,0 +1,115 @@
+diff --git a/src/emucore/M6502.cxx b/src/emucore/M6502.cxx
+index 76dd032..f791da5 100644
+--- a/src/emucore/M6502.cxx
++++ b/src/emucore/M6502.cxx
+@@ -1,3 +1,4 @@
++#include "health_observer.hxx"
+ //============================================================================
+ //
+ // MM     MM  6666  555555  0000   2222
+@@ -357,6 +358,7 @@ inline void M6502::_execute(uInt64 cycles, DispatchResult& result)
+           FatalEmulationError::raise("cannot run code from cart RAM");
+     #endif
+ 
++        HealthObserver::instruction(mySystem->cycles(), PC, mySystem->cart().getBank(PC), SP);
+         // Fetch instruction at the program counter
+         IR = peek(PC++, DISASM_CODE);  // This address represents a code section
+ 
+diff --git a/src/emucore/System.cxx b/src/emucore/System.cxx
+index 522ea45..645f43a 100644
+--- a/src/emucore/System.cxx
++++ b/src/emucore/System.cxx
+@@ -1,3 +1,4 @@
++#include "health_observer.hxx"
+ //============================================================================
+ //
+ // MM     MM  6666  555555  0000   2222
+@@ -127,6 +128,7 @@ uInt8 System::peekImpl(uInt16 addr, Device::AccessFlags flags)
+ #endif
+     myDataBusState = result;
+ 
++  if(!oob) HealthObserver::record(1,cycles(),addr,result);
+   return result;
+ }
+ 
+@@ -142,6 +144,7 @@ void System::pokeImpl(uInt16 addr, uInt8 value, Device::AccessFlags flags)
+ {
+   if (!oob && myCartridgeDoesBusStuffing) value = myCart.overdrivePoke(addr, value);
+ 
++  if(!oob) HealthObserver::record(2,cycles(),addr,value);
+   const uInt16 page = (addr & ADDRESS_MASK) >> PAGE_SHIFT;
+   const PageAccess& access = myPageAccessTable[page];
+ 
+@@ -291,3 +294,19 @@ bool System::load(Serializer& in)
+ 
+   return true;
+ }
++
++extern "C" void health_start(const char* path) {
++ HealthObserver::enabled=true;
++ HealthObserver::trace=std::fopen(path,"wb");
++}
++extern "C" void health_frame(unsigned frame) { HealthObserver::frame=frame; }
++extern "C" void health_finish(const char* path) {
++ using namespace HealthObserver;
++ if(trace) {std::fclose(trace);trace=nullptr;}
++ FILE* out=std::fopen(path,"w");
++ std::fprintf(out,"bank,pc,count,cycles_including_stalls\n");
++ for(unsigned i=0;i<16384;++i) if(counts[i])
++  std::fprintf(out,"%u,%u,%llu,%llu\n",i/4096,0xf000+(i%4096),(unsigned long long)counts[i],(unsigned long long)cycles[i]);
++ std::fclose(out);
++}
++extern "C" unsigned health_minpush() { return HealthObserver::minPush; }
+diff --git a/src/emucore/tia/TIA.cxx b/src/emucore/tia/TIA.cxx
+index 98ed5ff..5c9c6c2 100644
+--- a/src/emucore/tia/TIA.cxx
++++ b/src/emucore/tia/TIA.cxx
+@@ -1,3 +1,4 @@
++#include "health_observer.hxx"
+ //============================================================================
+ //
+ //   SSSS    tt          lll  lll
+@@ -554,6 +555,7 @@ uInt8 TIA::peek(uInt16 address)
+ bool TIA::poke(uInt16 address, uInt8 value)
+ {
+   updateEmulation();
++  HealthObserver::record(3,mySystem->cycles(),(scanlines()<<8)|(address&63),(clocksThisLine()<<8)|value);
+ 
+   address &= 0x3F;
+ 
+diff --git a/src/os/libretro/libretro.cxx b/src/os/libretro/libretro.cxx
+index 13e5fc0..47e1af2 100644
+--- a/src/os/libretro/libretro.cxx
++++ b/src/os/libretro/libretro.cxx
+@@ -1,3 +1,4 @@
++#include "M6502.hxx"
+ // NOLINTBEGIN (misc-use-anonymous-namespace)
+ 
+ #ifndef _MSC_VER
+@@ -656,6 +657,16 @@ void retro_reset()
+ }
+ 
+ // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
++extern "C" unsigned retro_health_scanlines() {
++ return stella.osystem().console().tia().frameBufferScanlinesLastFrame();
++}
++extern "C" unsigned retro_health_start_bank(unsigned bank) {
++ auto& c=stella.osystem().console();
++ c.cartridge().bank(bank);
++ unsigned mapped=c.cartridge().getBank();
++ c.system().m6502().reset();
++ return mapped;
++}
+ void retro_run()
+ {
+   bool updated = false;
+diff --git a/src/os/libretro/link.T b/src/os/libretro/link.T
+index 9e82b5d..8a64270 100644
+--- a/src/os/libretro/link.T
++++ b/src/os/libretro/link.T
+@@ -1,4 +1,4 @@
+ {
+-   global: retro_*;
++   global: retro_*; health_*;
+    local: *;
+ };
