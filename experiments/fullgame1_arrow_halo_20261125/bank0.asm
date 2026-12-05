@@ -364,8 +364,7 @@ KnightChase:
         lda K1Y,x
         cmp PlayerY
         beq IXAxisStep
-        tya
-        and #1
+        lda IXAxisCadence,y
         beq KnightReturn
         bne KnightMoveStart
 IXAxisStep:
@@ -710,7 +709,7 @@ RangerPress:
 
 DuelPressNear: dc.b 0,6,12,22
 XVIKnightKilled:
-        lda #$8C
+        lda #$8F
         sta K1Alive,x
         lda #0
         sta K1Rest,x
@@ -719,8 +718,8 @@ XVIKnightKilled:
         lda K1Facing,x
         and #8
         sta K1Facing,x
-        lda #$40
-        jmp QueueSound
+        lda #$A0
+        jmp XVIIQueueDeath
 XVIKnightCorpse:
         dec K1Alive,x
         lda K1Alive,x
@@ -736,15 +735,15 @@ XVIRangerKilled:
         and #8
         ora #$81
         sta RAlive
-        lda #12
+        lda #15
         sta RCool
         lda #0
         sta ArrowDX
         sta ArrowDY
         sta RDraw
         sta RRelease
-        lda #$50
-        jmp QueueSound
+        lda #$A0
+        jmp XVIIQueueDeath
 XVIRangerCorpse:
         dec RCool
         bne XVICorpseDone
@@ -1247,7 +1246,7 @@ ReserveFull:
 ReserveSlotOpen:
         lda ResWait
         bne ReserveCountdown
-        lda #12
+        lda #9
         sta ResWait
         rts
 ReserveCountdown:
@@ -1715,8 +1714,10 @@ RepositionSurvivors:
 RespawnActorsDone:
         rts
 
-; HEALTH VIII: obsolete same-tint pair-facing predicate.
-; Preserve following code addresses; reclaimed $FC1F..$FC41 (35 bytes).
+; XVII: use the HEALTH VIII reclaimed interval, no new RAM.
+XVIIQueueDeath:
+        sta SoundFrames       ; voice0 fatal cue, above arrow/nonfatal $90
+        rts
         ORG $FC42
 InitializeAim:
         ; Bresenham ratio measured at release, never read the target again.
