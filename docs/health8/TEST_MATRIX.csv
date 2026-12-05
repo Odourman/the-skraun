@@ -1,0 +1,15 @@
+domain,result,scope
+build,PASS,double DASM exact baseline and candidate
+observer,PASS,900 same-core RAM/input/pixels/PCM
+native_replay,PASS,8000 selected vs D2 exact
+fixtures,PASS,"1000 matched frames, 14 injections"
+reset,PASS,"440 matched frames, four injected contexts"
+cold_bank,PASS,"4x240, 239 complete262 each"
+stack_runtime,PASS,minimum actual push01F6 in tested domains
+stack_global,INCONCLUSIVE,PLA model boundary
+contact_indices,PASS,234 exact legal table indices
+all_pose_contact_pixel_oracle,NOT_TESTED,historical developer oracle not recounted
+TIA_deadlines,LIMITED,actual register clocks and exact matched bus; no universal deadline catalog
+physical_P1_visibility_gaps,INCONCLUSIVE,"logical primary only, secondary contribution excluded"
+audio_HUD,PASS,actual paired PCM and images exact for matched traces
+hardware_human,NOT_TESTED,separate acceptance

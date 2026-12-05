@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "arrow_halo_romdev4"
 OUT.mkdir(parents=True, exist_ok=True)
-EXPECTED = "c581d691c2fd5c2f184b5ace6b402943d297295ec7f78d14cba7d57704149cac"  # XVI-D2 developer checkpoint
+EXPECTED = "427f419a401e5bc86b9edc94bf344fed5ae3f52526450608b1525a41aecd3b1a"  # XVI-D2 developer checkpoint
 FROZEN_BASE = "76636a11ee449459cc3fedc9fb88c00abf3f43f6"
 parts = []
 usage = []
@@ -35,3 +35,4 @@ compat = ROOT / "build" / "fullgame1"
 compat.mkdir(parents=True, exist_ok=True)
 shutil.copy2(OUT/"THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin",compat/"THE_SKRAUN_FULLGAME1_F6_NTSC.bin")
 print(f"DEVELOPER_EXPERIMENT_NOT_RELEASE sha256={sha} bytes={len(rom)}")
+

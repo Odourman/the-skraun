@@ -1,0 +1,55 @@
+name: HEALTH VIII selected native candidate
+on:
+  push:
+    branches: [experiment/health-viii-technical-closure-20261205]
+    paths: [.github/workflows/health8-native.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get update -qq && sudo apt-get install -y dasm stella libsdl2-2.0-0 libgl1
+      - name: Native double build and exact binary delta
+        run: |
+          set -euxo pipefail
+          src=experiments/fullgame1_arrow_halo_20261125
+          mkdir baseline
+          git archive eaf6fb5aaf1d456494774dfeb1d5012094076fc4 "$src" | tar -x -C baseline
+          python3 "baseline/$src/build.py"
+          python3 "$src/build.py"
+          cp build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin first.bin
+          python3 "$src/build.py"
+          cmp first.bin build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          a=Path('baseline/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin').read_bytes()
+          b=Path('first.bin').read_bytes()
+          assert len(a)==len(b)==16384
+          assert hashlib.sha256(a).hexdigest()=='c581d691c2fd5c2f184b5ace6b402943d297295ec7f78d14cba7d57704149cac'
+          assert hashlib.sha256(b).hexdigest()=='427f419a401e5bc86b9edc94bf344fed5ae3f52526450608b1525a41aecd3b1a'
+          assert [i for i in range(len(a)) if a[i]!=b[i]]==list(range(0x680,0x68f))+list(range(0xc1f,0xc42))
+          PY
+      - name: Native Stella frame periods
+        run: |
+          set -euo pipefail
+          d="$PWD/health8-native"
+          mkdir -p "$d/config/stella"
+          cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
+          printf 'trapWrite $00\nexec %s/docs/romdev_final/ci/stage2_L3.script\nprint _scanEnd\nsaveSes %s/session.txt\n' "$PWD" "$d" >"$d/commands"
+          result=0
+          timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$d/config" SKRAUN_COMMANDS="$d/commands" LD_PRELOAD="$d/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 first.bin >"$d/stella.log" 2>&1 || result=$?
+          test "$result" -eq 0 || test "$result" -eq 124
+          python3 docs/romdev_final/ci/xiii_native_check.py "$d" build/arrow_halo_romdev4/bank3.lst first.bin
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health8-selected-native
+          path: |
+            first.bin
+            build/arrow_halo_romdev4
+            health8-native

@@ -1,0 +1,8 @@
+id,priority,status,finding
+H8-001,P1,FIXED,35 obsolete bank0 pair-facing bytes reclaimed
+H8-002,P0,OBSERVED_PRESERVED,D2 arrow guard correct in inspected range; independent component oracle not renewed
+H8-003,P1,FIXED,15 obsolete bank0 pair-row bytes reclaimed
+H8-004,P1,REJECTED,12-cycle inline changed audio queue and PCM
+H8-005,P1,PASS,Same-core observer A/A qualified with active instrumentation
+H8-006,P1,INCONCLUSIVE,Global stack model stops at PLA; actual min push 01F6
+H8-007,P1,LIMITATION,Primary scheduling gaps exclude secondary physical masks
