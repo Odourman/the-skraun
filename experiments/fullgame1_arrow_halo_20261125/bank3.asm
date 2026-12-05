@@ -1445,8 +1445,11 @@ NewHaloSetup:
         sta RenderBottom
         lda AuraSize,x
         sta NUSIZ0
-        lda #$2E
-        sta COLUP0
+        ; XVII: bank1 sets cast luminance from actual hit tags before raster.
+        nop
+        nop
+        nop
+        nop
         lda AuraLo,x
         sta GfxPtr
         lda #$FD
