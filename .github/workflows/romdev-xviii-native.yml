@@ -1,0 +1,73 @@
+name: ROMDEV XVIII F native qualification
+on:
+  push:
+    branches: [experiment/romdev-xviii-projectile-phase-coherence-20261205]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  native:
+    if: github.ref_name == 'experiment/romdev-xviii-projectile-phase-coherence-20261205' || github.head_ref == 'experiment/romdev-xviii-projectile-phase-coherence-20261205'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - run: sudo apt-get update -qq && sudo apt-get install -y dasm stella libsdl2-2.0-0 libgl1
+      - name: Reproduce exact Q6 base and XVIII-F double build
+        run: |
+          set -euxo pipefail
+          src=experiments/fullgame1_arrow_halo_20261125
+          d=build/arrow_halo_romdev4
+          rom=THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          mkdir -p evidence/base
+          git archive 02c5c8527abf0d5f99ae54299fbe55225cb9c003 "$src" | tar -x -C evidence/base
+          python3 "evidence/base/$src/build.py"
+          echo "1f69ddb6e50a7d195c4aa73694d10c948d0c2dde3d4d05238aec11c33f59618d  evidence/base/$d/$rom" | sha256sum -c -
+          python3 "$src/build.py"
+          cp "$d/$rom" "$RUNNER_TEMP/first.bin"
+          python3 "$src/build.py"
+          cmp "$RUNNER_TEMP/first.bin" "$d/$rom"
+          echo "21ed30e32fb3dc202d8841812b66b0277fa50df6c0894be0bf052ccbae82e060  $d/$rom" | sha256sum -c -
+          test "$(wc -c < "$d/$rom")" = 16384
+          git rev-parse HEAD > evidence/head.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('build/arrow_halo_romdev4/bank3.bin').read_bytes()
+          assert p[0x8eb:0x940]==bytes(0x55)
+          assert p[0x940]==2 and p[0x941:0x9a0]==bytes(0x5f)
+          PY
+      - name: Native Stella known raster regression
+        run: |
+          set -euo pipefail
+          artifacts="$PWD/native-renderer-test"
+          rom="$PWD/build/fullgame1/THE_SKRAUN_FULLGAME1_F6_NTSC.bin"
+          mkdir -p "$artifacts/config/stella"
+          cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$artifacts/input.so" -ldl
+          printf 'trapWrite $00\nexec %s/docs/romdev_final/ci/stage2_L3.script\nprint _scanEnd\nsaveSes %s/session.txt\n' "$PWD" "$artifacts" >"$artifacts/commands"
+          result=0
+          timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$artifacts/config" SKRAUN_COMMANDS="$artifacts/commands" LD_PRELOAD="$artifacts/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 "$rom" >"$artifacts/stella.log" 2>&1 || result=$?
+          test "$result" -eq 0 || test "$result" -eq 124
+          python3 docs/romdev_final/ci/xiii_native_check.py "$artifacts" build/arrow_halo_romdev4/bank3.lst "$rom"
+      - name: Approved Gopher2600 repeatability
+        run: |
+          set -euxo pipefail
+          curl -fsSL --retry 3 https://github.com/JetSetIlly/Gopher2600/releases/download/v0.55.0/gopher2600_linux_amd64 -o "$RUNNER_TEMP/gopher"
+          echo "9ed97d256504cf0c0052444f8f37e49ffd357ff90532b03d90d98c56a4547da5  $RUNNER_TEMP/gopher" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/gopher"
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/gopher-config"
+          "$RUNNER_TEMP/gopher" regress add -frames 600 -tv NTSC -mapping F6 build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          "$RUNNER_TEMP/gopher" regress run | tee evidence/gopher.log
+          grep -q '1 success, 0 fail' evidence/gopher.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skraun-xviii-f-native
+          path: |
+            build/arrow_halo_romdev4/
+            evidence/
+            native-renderer-test/
+            experiments/fullgame1_arrow_halo_20261125/
