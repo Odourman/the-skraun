@@ -600,7 +600,7 @@ DamagePlayer:
         bne DamageDone
         sta HaloRadius        ; A=0: invalidate snapshot before another actor
         sta HaloFrames        ; cancel old cast on actual damage, including respawn
-        lda #$44          ; four reaction frames, then 32 invulnerable
+        lda #$48          ; XVIII-G: eight reaction frames, then 28 invulnerable
         sta Invuln
         lda #$C0
         jsr QueueSound

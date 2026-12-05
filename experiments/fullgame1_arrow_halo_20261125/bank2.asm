@@ -533,12 +533,12 @@ XVIInvulnerabilityTick:
         lda Invulnerable
         cmp #$40
         bne XVIInjuryArrow
-        lda #32
+        lda #28
         bne XVIInjuryStore
 XVIInjuryArrow:
         cmp #$50
         bne XVIInjuryDone
-        lda #56
+        lda #52
 XVIInjuryStore:
         sta Invulnerable
 XVIInjuryDone:
@@ -549,7 +549,7 @@ ApplySwordDamage:
         lda #0
         sta HaloFrames
         sta HaloRadius
-        lda #$54         ; four reaction frames, then 56 invulnerable
+        lda #$58         ; XVIII-G: eight reaction frames, then 52 invulnerable
         sta Invulnerable
         lda #$C0
         cmp $85
@@ -865,10 +865,13 @@ XVIDeathActors:
 XVISkraunReaction:
         lda Invulnerable
         bpl XVIInjuryReaction
-        cmp #$88
-        lda #6
-        bcs XVIReactionHeight
-        lda #3
+        ; 16 frames at original death position, four progressive heights.
+        sec
+        sbc #$81
+        lsr
+        lsr
+        clc
+        adc #3
 XVIReactionHeight:
         sta $88
         lda #$59
