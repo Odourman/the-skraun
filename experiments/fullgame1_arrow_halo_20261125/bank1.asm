@@ -202,6 +202,24 @@ HudScore:
 PrepareHaloColor:
         lda #0
         sta $0B
+        lda $9E
+        beq PlayerSilver
+        lda $9F
+        and #3
+        bne XVIIConnectedGold
+        lda $E3
+        bpl XVIIUnconnectedGold
+        lda $E2
+        cmp #15
+        beq XVIIConnectedGold
+XVIIUnconnectedGold:
+        lda $9E
+        and #2
+        ora #$2A
+        bne WritePlayerColor
+XVIIConnectedGold:
+        lda #$2E
+        bne WritePlayerColor
 PlayerSilver:
         lda #$0E
 SelectPlayerShade:
