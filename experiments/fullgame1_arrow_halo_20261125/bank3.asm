@@ -151,8 +151,8 @@ ClrTIA:
         sta CTRLPF      ; original 4 mirrored obstacles; 2x BL orb
         lda #$0A
         sta COLUP1      ; light-blue diagnostic knight byte, NOT final palette
-        lda #$10
-        sta NUSIZ1      ; 2-pixel physical M1, while P1 stays 1x
+        lda #$20
+        sta NUSIZ1      ; XVIII W: 4-pixel physical M1, while P1 stays 1x
         lda #2
         sta OrbMask
         lda #125
@@ -234,13 +234,13 @@ NoMissilePosition:
         sta WSYNC
         sta HMOVE
         lda #0
-        sta HMM1
-        sta HMBL
-        ; Let P1 motion clocks finish before clearing its fine motion latch.
+        ; XVIII: wait for all shared HMOVE clocks before clearing latches.
         ldx #3
 P1MotionWait:
         dex
         bne P1MotionWait
+        sta HMM1
+        sta HMBL
         sta HMP1
         sta HMP0
         jsr RestoreOrbIfVisible
@@ -979,7 +979,7 @@ ArenaBackground:
 
 PositionMissile1:
         sta WSYNC
-        sec
+        clc                 ; W: subtract one extra on first SBC to centre width4
 MissilePosLoop:
         sbc #15
         bcs MissilePosLoop
@@ -1407,7 +1407,7 @@ SuppressPauseP1:
         beq PauseP1Done
         lda #200
         sta EnemyBottom      ; out of visible row range
-        lda #$10
+        lda #$20
         sta NUSIZ1
         jmp XIVPauseTintTail ; offscreen only, preserve all original writes
 PauseP1Done:
