@@ -653,7 +653,7 @@ XVIRangerFaceReady:
         jmp BodyWithinAura
 ExactNeutralPair:
         ; Distinct armour colours cannot share COLUP1 via NUSIZ copies.
-        ldy #$10
+        ldy #$20
         sty NUSIZ1
         rts
 ; Warning masks share locked facing, fixed tint and identical 16 source rows.
@@ -779,7 +779,7 @@ XVIFLankReturn:
 XVIFLankDirect:
         lda PlayerY
         rts
-XVIFlankOffset: dc.b 0,5,6,7,8,9,10,11,12
+XVIFlankOffset: dc.b 0,5,8,9,10,12,13,14,14
         ORG $F4B9
 ; HEALTH IV: direct entry saves 3 cycles; this JMP restores that cost.
 ; The original init return + caller JMP costs 9 cycles; keep that envelope.
@@ -867,8 +867,8 @@ SwordAdvance:
         cpx #7
         beq SwordLongStep
         lda Stage
-        cmp #8
-        bcc SwordAdvanceDone  ; the last arena adds the lead knight.s step
+        cmp #5
+        bcc SwordAdvanceDone  ; later worlds add the lead knight step after warning
         lda #1
         bne SwordSetStep
 SwordLongStep:
@@ -1080,6 +1080,25 @@ ROMVIIWaitRest:
 SelectVisibleActor:
         ; XV-B: P1 is no longer borrowed by L3 magic. Schedule every frame.
         jmp AdaptiveSelect
+XVIIIPhaseGeometry:
+        ldx NextSlot
+        lda XVIIIActorOffsets,x
+        tax
+        lda K1X,x
+        cmp PlayerX
+        lda FrameCount
+        and #1
+        adc #0             ; carry from actor-X comparison
+        cmp #1
+        bne XVIIIAdvance
+XVIIIHold:
+        ldy #3
+        lda NextSlot
+        jmp ASRRValue
+XVIIIAdvance:
+        jmp ASRoundRobin
+XVIIIActorOffsets:
+        dc.b 0,7,14
         ORG $F6C3
 ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
 AuxiliaryEntryTrampoline:
@@ -1332,7 +1351,7 @@ ChooseP1:
         ; No phantom knight during stage-clear pause.
         lda #200          ; x=1..186 minus 200 never selects 0..15
         sta EnemyBottom
-        lda #$10
+        lda #$20
         sta NUSIZ1
         rts
 ChooseLiveP1:
@@ -1610,8 +1629,8 @@ RangerOnlyEnemy:
 ; Equal threats use the same cyclic live-actor cursor as peaceful frames.
 ; Damage still checks the previously displayed active strike.
 AdaptiveSelect:
-        ; With two admitted actors, round robin is a bounded fair fallback.
-        jmp ASRoundRobin
+        ; XVIII: decouple the two-seat rotation from the alternating L3 half.
+        jmp XVIIIPhaseSelect
 ASRoundRobin:
         ldy #3
 ASRRLoop:
@@ -1718,6 +1737,21 @@ RespawnActorsDone:
 XVIIQueueDeath:
         sta SoundFrames       ; voice0 fatal cue, above arrow/nonfatal $90
         rts
+XVIIIPhaseSelect:
+        lda Level
+        cmp #3
+        bne XVIIIRegular
+        lda HaloFrames
+        beq XVIIIRegular
+        lda FrameCount
+        and #2
+        bne XVIIIRegular
+        ; Two forced advances per four ticks bound starvation.
+        ; Otherwise repeat only if this actor was on the current halo side
+        ; (next frame has the opposite half). Uses post-overscan X estimate.
+        jmp XVIIIPhaseGeometry
+XVIIIRegular:
+        jmp ASRoundRobin
         ORG $FC42
 InitializeAim:
         ; Bresenham ratio measured at release, never read the target again.
