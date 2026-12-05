@@ -1065,17 +1065,7 @@ EdgeFinish:
         rts
 
         ORG $F680
-; Equal P1 row origins iff ceil(K1Y/2) == ceil(K2Y/2).
-PairSampleY:
-        lda K1Y
-        lsr
-        adc #0
-        sta ScratchMin
-        lda K2Y
-        lsr
-        adc #0
-        cmp ScratchMin
-        rts
+; HEALTH VIII: obsolete pair-row predicate removed; keep following addresses.
         ORG $F690
 KnightRestDispatch:
         lda K1Rest,x
@@ -1725,28 +1715,9 @@ RepositionSurvivors:
 RespawnActorsDone:
         rts
 
-PairNeutralFacing:
-        lda K2Warn
-        bne PairNeutralDifferent
-        lda K1Facing
-        ora K2Facing
-        bmi PairNeutralDifferent
-        lda K1Facing
-        eor K2Facing
-        and #4
-        bne PairNeutralDifferent
-        lda K1X
-        cmp PlayerX
-        ror
-        sta ScratchMin
-        lda K2X
-        cmp PlayerX
-        ror
-        eor ScratchMin
-        and #$80
-PairNeutralDifferent:
-        rts
-
+; HEALTH VIII: obsolete same-tint pair-facing predicate.
+; Preserve following code addresses; reclaimed $FC1F..$FC41 (35 bytes).
+        ORG $FC42
 InitializeAim:
         ; Bresenham ratio measured at release, never read the target again.
         ldy #1
@@ -2311,3 +2282,4 @@ ColdSwitch:
         ORG $FFFC
         dc.w ColdGateway
         dc.w ColdGateway
+
