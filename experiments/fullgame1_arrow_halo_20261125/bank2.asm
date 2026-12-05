@@ -895,7 +895,7 @@ XVIEnemyReaction:
         lda $B0
         bpl XVIReactionDone
         and #$0F
-        cmp #6
+        cmp #7
         bcs XVIReactionDone
         lda #8
         sta $A7
