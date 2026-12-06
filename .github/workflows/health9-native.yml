@@ -1,0 +1,79 @@
+name: HEALTH IX RIOT repair native qualification
+on:
+  push:
+    branches: [experiment/health-ix-riot-timer-repair-20261206]
+    paths: [.github/workflows/health9-native.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15923141516
+          repository: Odourman/The-Cabin-Atari2600
+          run-id: 47496574273
+          github-token: ${{ github.token }}
+          path: shared-toolchain
+      - name: Restore exact approved V1 and qualify X11
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0 libpng16-16 libgl1 ffmpeg
+          mkdir -p kit-root host-compat
+          echo 'ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz' | sha256sum -c
+          tar -xzf shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz -C kit-root
+          cat >host-compat/magick <<'SH'
+          #!/bin/sh
+          if test "$1" = import; then shift; exec /usr/bin/import "$@"; fi
+          exec /usr/bin/convert "$@"
+          SH
+          chmod +x host-compat/magick
+          export PATH="$PWD/host-compat:$PWD/kit-root/kit/bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/kit-root/kit/lib"
+          bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results | tee smoke-complete.log
+          grep -q '^SMOKE_PASS' smoke-complete.log
+          echo "$PWD/kit-root/kit/bin" >>"$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$PWD/kit-root/kit/lib" >>"$GITHUB_ENV"
+      - name: Reproduce XIX-T and build repaired ROM twice
+        run: |
+          set -euxo pipefail
+          src=experiments/fullgame1_arrow_halo_20261125
+          mkdir -p baseline evidence
+          git archive c5fd839ef34e9428d2e03ce9b723b70ae5a651a7 "$src" | tar -x -C baseline
+          python3 "baseline/$src/build.py" | tee evidence/baseline-build.log
+          python3 "$src/build.py" | tee evidence/repair-build1.log
+          cp build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin evidence/first.bin
+          python3 "$src/build.py" | tee evidence/repair-build2.log
+          cmp evidence/first.bin build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          echo '82b2c7ae64c8eff2181fdfb4e852396c6e82660d365584621e0566766b1e552a  baseline/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin' | sha256sum -c
+          echo '1ffa2db37d6c579ba9f88244cf9b5dd5fd39651996858e6f3101c28fdb584712  evidence/first.bin' | sha256sum -c
+      - name: Stock Stella and Gopher
+        run: |
+          set -euo pipefail
+          d="$PWD/native-stella"
+          mkdir -p "$d/config/stella"
+          cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
+          printf 'trapWrite $00\nexec %s/docs/romdev_final/ci/stage2_L3.script\nprint _scanEnd\nsaveSes %s/session.txt\n' "$PWD" "$d" >"$d/commands"
+          result=0
+          timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$d/config" SKRAUN_COMMANDS="$d/commands" LD_PRELOAD="$d/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 evidence/first.bin >"$d/stella.log" 2>&1 || result=$?
+          test "$result" -eq 0 || test "$result" -eq 124
+          python3 docs/romdev_final/ci/xiii_native_check.py "$d" build/arrow_halo_romdev4/bank3.lst evidence/first.bin
+          export XDG_CONFIG_HOME="$PWD/gopher-config"
+          gopher2600 regress add -frames 1800 -tv NTSC -mapping F6 evidence/first.bin
+          gopher2600 regress run | tee evidence/gopher.log
+          grep -q '1 success, 0 fail' evidence/gopher.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health9-native-timer-repair
+          path: |
+            smoke-results
+            smoke-complete.log
+            evidence
+            native-stella
+            build/arrow_halo_romdev4
