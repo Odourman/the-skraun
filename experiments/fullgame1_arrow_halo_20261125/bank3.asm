@@ -1393,16 +1393,50 @@ OrbScan:
         ds 4,2      ; compact eight physical lines around the orb collision center
         ds $FD70-*,0
 AuraL1:
-        dc.b $38,$38,$7C,$7C,$7C,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE
-        dc.b $7C,$7C,$7C,$38,$38
+        dc.b $38,$38,$7C,$44,$7C,$82,$FE,$82,$FE,$82,$FE,$82,$FE,$82,$FE,$82
+        dc.b $7C,$44,$7C,$38,$38
 AuraL2:
-        dc.b $10,$38,$38,$7C,$7C,$7C,$7C,$7C,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE
-        dc.b $FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$FE,$7C,$7C,$7C,$7C,$7C
-        dc.b $38,$38,$10
+        dc.b AuraL2:
+0,$38,$38,$44,$7C,$44,$7C,$44,$FE,$82,$FE,$82,$FE,$82,$FE,$82
+        dc.b $FE,$82,$FE,$82,$FE,$82,$FE,$82,$FE,$82,$FE,$44,$7C,$44,$7C,$44
+        dc.b $38,$38,AuraL2:
+0
 AuraL3:
-        dc.b $03,$03,$07,$07,$0F,$0F,$1F,$1F,$1F,$1F,$3F,$3F,$3F,$3F,$3F,$3F
+        dc.b $03,$03,$07,$05,$0F,$09,AuraL3:
+F,AuraL3:
+1,AuraL3:
+F,AuraL3:
+1,$3F,        dc.b $03,$03,$07,$07,$0F,$0F,$1F,$1F,$1F,$1F,$3F,$3F,$3F,$3F,$3F,$3F
         dc.b $7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F
         dc.b $7F,$7F,$7F,$7F,$3F,$3F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F
+        dc.b $07,$07,$03,$03
+1,$3F,        dc.b $03,$03,$07,$07,$0F,$0F,$1F,$1F,$1F,$1F,$3F,$3F,$3F,$3F,$3F,$3F
+        dc.b $7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F
+        dc.b $7F,$7F,$7F,$7F,$3F,$3F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F
+        dc.b $07,$07,$03,$03
+1,$3F,        dc.b $03,$03,$07,$07,$0F,$0F,$1F,$1F,$1F,$1F,$3F,$3F,$3F,$3F,$3F,$3F
+        dc.b $7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F
+        dc.b $7F,$7F,$7F,$7F,$3F,$3F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F
+        dc.b $07,$07,$03,$03
+1
+        dc.b $7F,$41,$7F,$41,$7F,$41,$7F,$41,$7F,$41,$7F,$41,$7F,$41,$7F,$41
+        dc.b $7F,$41,$7F,$41,$3F,        dc.b $03,$03,$07,$07,$0F,$0F,$1F,$1F,$1F,$1F,$3F,$3F,$3F,$3F,$3F,$3F
+        dc.b $7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F
+        dc.b $7F,$7F,$7F,$7F,$3F,$3F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F
+        dc.b $07,$07,$03,$03
+1,$3F,        dc.b $03,$03,$07,$07,$0F,$0F,$1F,$1F,$1F,$1F,$3F,$3F,$3F,$3F,$3F,$3F
+        dc.b $7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F
+        dc.b $7F,$7F,$7F,$7F,$3F,$3F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F
+        dc.b $07,$07,$03,$03
+1,$3F,        dc.b $03,$03,$07,$07,$0F,$0F,$1F,$1F,$1F,$1F,$3F,$3F,$3F,$3F,$3F,$3F
+        dc.b $7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F,$7F
+        dc.b $7F,$7F,$7F,$7F,$3F,$3F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F
+        dc.b $07,$07,$03,$03
+1,AuraL3:
+F,AuraL3:
+1,AuraL3:
+F,AuraL3:
+1,$0F,$09
         dc.b $07,$07,$03,$03
 SuppressPauseP1:
         lda $BE              ; StagePause: no actor selection runs during pause
