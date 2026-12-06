@@ -19,6 +19,7 @@ jobs:
           run-id: 47496574273
           github-token: ${{ github.token }}
           path: shared-toolchain
+          merge-multiple: true
       - name: Restore exact approved V1 and qualify X11
         run: |
           set -euxo pipefail
