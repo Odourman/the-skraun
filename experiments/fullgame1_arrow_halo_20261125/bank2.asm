@@ -1092,6 +1092,55 @@ AuraHitWidths:
         dc.b $1C,$1C,$1C,$1C,$1C,$1C,$1C,$18,$18,$18,$18,$18,$18,$14,$14,$14
         dc.b $14,$10,$10,$0C,$0C,$08,$08
 
+        ; XX: after both P1 planner exit paths; no work before admission.
+        ; $F8B2..$F8FF is unused following the 54-entry halo width table.
+        ; No new state; selected actor and player coords still live here.
+XXPostPlanMask:
+        lda Level
+        cmp #3
+        bne XXPlanReturn
+        lda HaloFrames
+        bne XXPlanReturn
+        lda $BE
+        bne XXPlanReturn
+        lda $E4
+        cmp #2
+        bcs XXPlanReturn
+        tax
+        beq XXActorReady
+        ldx #7
+XXActorReady:
+        lda $D2,x
+        ora $D3,x
+        bne XXCheckOverlap
+        lda $D5,x
+        bmi XXCheckOverlap
+        lda $D6,x
+        bpl XXPlanReturn
+XXCheckOverlap:
+        lda $D0,x
+        sec
+        sbc PlayerX
+        clc
+        adc #20
+        cmp #40
+        bcs XXPlanReturn
+        lda $D1,x
+        sec
+        sbc PlayerY
+        clc
+        adc #24
+        cmp #48
+        bcs XXPlanReturn
+        lda FrameCount
+        lsr
+        lda #$55
+        bcc XXStoreMask
+        eor #$FF
+XXStoreMask:
+        sta $A6
+XXPlanReturn:
+        jmp PlanP1Return
         ORG $F900
 ; Incremental swept knockback. Same two actor slots, no additional RIOT.
 Knockback:
@@ -1294,7 +1343,7 @@ PlanP1:
         bit $0285
         bpl P1BudgetCheck
 P1PlanEarlyReturn:
-        jmp PlanP1Return
+        jmp XXPostPlanMask
 P1BudgetCheck:
         lda P1Budget
         cmp #13
@@ -1584,7 +1633,7 @@ P1Reject:
         sta $91
         pla
         sta $90
-        jmp PlanP1Return
+        jmp XXPostPlanMask
 
 ; Full-mask gate only for admitted entrant; signed top Y is rejected by unsigned bound.
 XEntryPartial:
