@@ -345,7 +345,7 @@ NoKnightHit:
 KnightTryRest:
         jmp KnightRestDispatch
 KnightReady:
-        jsr XIXReadyRange
+        jsr XXIReadyRange
         beq KnightChase
         lda #14
         sta K1Warn,x
@@ -790,7 +790,7 @@ XVIFLankReturn:
 XVIFLankDirect:
         lda PlayerY
         rts
-XVIFlankOffset: dc.b 0,5,8,9,10,12,13,14,14
+XVIFlankOffset: dc.b 0,5,8,9,10,11,11,10,9
         ORG $F4B9
 ; HEALTH IV: direct entry saves 3 cycles; this JMP restores that cost.
 ; The original init return + caller JMP costs 9 cycles; keep that envelope.
@@ -1080,18 +1080,11 @@ EdgeFinish:
         rts
 
         ORG $F680
-; XIX: use 15 previously recovered bytes, X=0 or7. K2 keeps chasing
-; during K1 early warning, may commit after K1 reaches its final 7 ticks.
+; XXI: stage-indexed K2 warning gate, same early stages; keep stagger.
+XXIStagger:
+        dc.b 8,8,8,9,9,10,10,11,11
 XIXReadyRange:
-        lda K1Warn
-        cmp #8
-        bcc XIXRangeNormal
-        txa
-        beq XIXRangeNormal
-        lda #0
-        rts
-XIXRangeNormal:
-        jmp KnightInRange
+        jmp XXIReadyRange
         ORG $F690
 KnightRestDispatch:
         lda K1Rest,x
@@ -1198,6 +1191,17 @@ RangerHaloCheck:
         jmp XVIRangerKilled
         ; Keep existing Ranger timing probes and movement entry addresses.
         ORG $F738
+XXIReadyRange:
+        txa
+        beq XXIRangeNormal
+        ldy Stage
+        lda K1Warn
+        cmp XXIStagger,y
+        bcc XXIRangeNormal
+        lda #0
+        rts
+XXIRangeNormal:
+        jmp KnightInRange
 ; XVI: obsolete equal-tint copy eligibility removed.
         ds $F751-*,0
 RangerTimers:
