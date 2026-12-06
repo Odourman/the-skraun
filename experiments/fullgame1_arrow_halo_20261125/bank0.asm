@@ -334,7 +334,7 @@ NoKnightHit:
 KnightTryRest:
         jmp KnightRestDispatch
 KnightReady:
-        jsr KnightInRange
+        jsr XIXReadyRange
         beq KnightChase
         lda #14
         sta K1Warn,x
@@ -869,10 +869,10 @@ SwordAdvance:
         lda Stage
         cmp #5
         bcc SwordAdvanceDone  ; later worlds add the lead knight step after warning
-        lda #1
+        lda #2
         bne SwordSetStep
 SwordLongStep:
-        lda #2
+        lda #3
 SwordSetStep:
         sta ScratchY
         lda K1X,x
@@ -883,12 +883,17 @@ SwordSetStep:
         adc ScratchY
         cmp #151
         bcs SwordAdvanceDone
+        cmp PlayerX
         bcc SwordTryAdvance
+        rts                    ; stop before crossing/reaching target centre
 SwordAdvanceLeft:
         sec
         sbc ScratchY
         cmp #10
         bcc SwordAdvanceDone
+        cmp PlayerX
+        bcc SwordAdvanceDone
+        beq SwordAdvanceDone
 SwordTryAdvance:
         sta K1X,x
         jsr KnightBlocked
@@ -898,7 +903,7 @@ SwordTryAdvance:
 SwordAdvanceDone:
         rts
 SwordWarnX:
-        dc.b 0,12,15,22
+        dc.b 0,12,16,24
 SwordWarnY:
         dc.b 0,9,13,18
 
@@ -1064,7 +1069,18 @@ EdgeFinish:
         rts
 
         ORG $F680
-; HEALTH VIII: obsolete pair-row predicate removed; keep following addresses.
+; XIX: use 15 previously recovered bytes, X=0 or7. K2 keeps chasing
+; during K1 early warning, may commit after K1 reaches its final 7 ticks.
+XIXReadyRange:
+        lda K1Warn
+        cmp #8
+        bcc XIXRangeNormal
+        txa
+        beq XIXRangeNormal
+        lda #0
+        rts
+XIXRangeNormal:
+        jmp KnightInRange
         ORG $F690
 KnightRestDispatch:
         lda K1Rest,x
@@ -2296,7 +2312,7 @@ IXSpawnSelected:
 IXEntryX: dc.b 0,159,64,64,0,159,72,72,0,159,80,80,0,159,88,88
 IXEntryY: dc.b 64,64,244,178,76,76,244,178,88,88,244,178,104,104,244,178
 RangerColors: dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
-RangerCooldowns: dc.b 0,66,60,54,48,42,36,32,28
+RangerCooldowns: dc.b 0,66,60,60,54,48,42,38,34
 KnightRestByLevel: dc.b 0,10,7,5
 KnightAttackBit: dc.b 1,0,0,0,0,0,0,2
         ORG $FFE0
