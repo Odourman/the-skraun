@@ -121,9 +121,9 @@ BudgetedSound:
         bcs RearmExpiredSoundTimer
         jmp SoundBankEnter
 RearmExpiredSoundTimer:
-        ; Restore timeout for OverScanWait on the next timer clock.
-        lda #0
-        sta $0294
+        jmp H9RearmSound
+        nop
+        nop
 DeferSound:
         rts
 
@@ -1731,6 +1731,18 @@ XVIRMin:
         dc.b 124,124,124,124,124,124,124,124,124,124,124,124
         dc.b 124,124,124,124,124,124,125,125,125,125,125,125
         dc.b 125,125,125,125,255,255
+        ORG $FF96
+; Preserve the original overscan epoch after INTIM acknowledges underflow.
+; Read-to-TIM1T write is exactly 30 cycles on this path.
+H9RearmSound:
+        sec
+        sbc #30
+        clc
+        adc $8A
+        sta $8A
+        lda #0
+        sta $0294
+        rts
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
