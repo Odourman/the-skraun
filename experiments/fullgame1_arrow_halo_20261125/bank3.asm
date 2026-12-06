@@ -275,10 +275,10 @@ MissileRowReady:
         jsr PlanP1Enter
         jsr PrepareHudLife
 BlankWait:
-        bit TIMINT
-        bmi BlankWaitDone
         lda INTIM
-        bne BlankWait
+        cmp #1
+        bpl BlankWait
+        jmp BlankWaitDone
 BlankWaitDone:
         sta WSYNC
         lda #0
@@ -379,8 +379,7 @@ VisibleDone:
         sta PF2
         ; Begin work in the blank line directly after visible cleanup.
         ; 34 ticks offset the removed WSYNC without reclaiming a visible row.
-        nop
-        nop
+        sta $8A       ; A=0; M1 row pointer is dead after visible cleanup
         lda #34
         sta TIM64T
         jsr XVBeforeOrb
@@ -412,7 +411,9 @@ OverScanWait:
         bit TIMINT
         bpl OverScanWait
         lda INTIM
-        cmp #$B9
+        clc
+        adc $8A       ; translate rearmed counter back to the original epoch
+        cmp #$BD      ; derived from the unchanged physical WSYNC deadline
         bcc OverScanStartFrame
         sta WSYNC
 OverScanStartFrame:
@@ -779,6 +780,7 @@ RestoreOrbIfVisible:
         cmp #$FD
         bne OrbRestoreDone
         lda INTIM
+        bmi OrbRestoreSkip
         cmp #8
         bcc OrbRestoreSkip
         lda OrbX
