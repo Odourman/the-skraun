@@ -413,14 +413,16 @@ ResultColdReleased:
 ResultExit:
         lda #0
         sta $83 ; same dead HUD end-of-frame input scratch as PR85
+        lda #$FA
+        sta $8A ; result TIM64T starts 5 clocks later; preserve absolute epoch
         lda #1
         sta $26 ; normal gameplay expects VDELP1=1
         jmp HudExitToGraphics
 ResultWait:
-        bit $0285
-        bmi ResultWaitDone
         lda $0284
-        bne ResultWait
+        cmp #1
+        bpl ResultWait
+        jmp ResultWaitDone
 ResultWaitDone:
         sta $02
         lda #0
