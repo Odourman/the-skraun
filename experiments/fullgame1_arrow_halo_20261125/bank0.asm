@@ -209,6 +209,17 @@ IXEntryGate:
 XVICombatGate:
         jmp IXKnightCombat
 IXAxisCadence: dc.b 1,1,1,1,0,1,0,1
+        ORG $F0E0
+; Read-to-TIM1T write is exactly 29 cycles on this path.
+H9RearmRanger:
+        sec
+        sbc #29
+        clc
+        adc $8A
+        sta $8A
+        lda #0
+        sta $0294
+        jmp RangerTimerTooLate
         ORG $F100
 ActorEntry:
         lda ScratchY
@@ -1623,8 +1634,9 @@ RangerCheckTimer:
         bcc RangerTimerTooLate
         cmp #35
         bcc RangerFallbackReserve
-        lda #0
-        sta $0294
+        jmp H9RearmRanger
+        nop
+        nop
 RangerTimerTooLate:
         jmp RangerRestorePosition
 RangerFallbackReserve:
