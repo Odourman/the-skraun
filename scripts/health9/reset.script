@@ -1,0 +1,8 @@
+frame #40
+switchReset #0
+frame #3
+switchReset #1
+frame #100
+joy0Fire #0
+frame #2
+joy0Fire #1
