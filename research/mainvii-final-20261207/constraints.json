@@ -1,0 +1,705 @@
+{
+  "equal_admission": {
+    "actual": {
+      "admitted_miss": [
+        {
+          "n": 6321,
+          "max": 36,
+          "p95": 1.0
+        },
+        {
+          "n": 3389,
+          "max": 2,
+          "p95": 1.0
+        },
+        {
+          "n": 3450,
+          "max": 2,
+          "p95": 1.0
+        }
+      ],
+      "combat_miss": [
+        {
+          "n": 4037,
+          "max": 2,
+          "p95": 1.0
+        },
+        {
+          "n": 2213,
+          "max": 2,
+          "p95": 1.0
+        },
+        {
+          "n": 2832,
+          "max": 2,
+          "p95": 1.0
+        }
+      ],
+      "critical_miss": 1518,
+      "knight_strike_primary": 49,
+      "changed": 0
+    },
+    "rr": {
+      "admitted_miss": [
+        {
+          "n": 6375,
+          "max": 1,
+          "p95": 1.0
+        },
+        {
+          "n": 3446,
+          "max": 1,
+          "p95": 1.0
+        },
+        {
+          "n": 3489,
+          "max": 1,
+          "p95": 1.0
+        }
+      ],
+      "combat_miss": [
+        {
+          "n": 4056,
+          "max": 1,
+          "p95": 1.0
+        },
+        {
+          "n": 2221,
+          "max": 1,
+          "p95": 1.0
+        },
+        {
+          "n": 2852,
+          "max": 1,
+          "p95": 1.0
+        }
+      ],
+      "critical_miss": 1515,
+      "knight_strike_primary": 48,
+      "changed": 1986
+    },
+    "bounded_age": {
+      "admitted_miss": [
+        {
+          "n": 6290,
+          "max": 2,
+          "p95": 1.0
+        },
+        {
+          "n": 3419,
+          "max": 2,
+          "p95": 1.0
+        },
+        {
+          "n": 3381,
+          "max": 2,
+          "p95": 1.0
+        }
+      ],
+      "combat_miss": [
+        {
+          "n": 4001,
+          "max": 2,
+          "p95": 1.0
+        },
+        {
+          "n": 2199,
+          "max": 2,
+          "p95": 1.0
+        },
+        {
+          "n": 2795,
+          "max": 2,
+          "p95": 1.0
+        }
+      ],
+      "critical_miss": 1430,
+      "knight_strike_primary": 63,
+      "changed": 3892
+    },
+    "strike_first": {
+      "admitted_miss": [
+        {
+          "n": 5451,
+          "max": 8,
+          "p95": 4.0
+        },
+        {
+          "n": 3124,
+          "max": 8,
+          "p95": 1.0
+        },
+        {
+          "n": 2718,
+          "max": 8,
+          "p95": 1.0
+        }
+      ],
+      "combat_miss": [
+        {
+          "n": 3421,
+          "max": 8,
+          "p95": 4.0
+        },
+        {
+          "n": 1940,
+          "max": 8,
+          "p95": 2.0
+        },
+        {
+          "n": 2229,
+          "max": 8,
+          "p95": 1.0
+        }
+      ],
+      "critical_miss": 566,
+      "knight_strike_primary": 84,
+      "changed": 5224
+    }
+  },
+  "admission_counts": {
+    "by_count": [
+      1507,
+      3183,
+      13310,
+      0
+    ],
+    "live_combat_by_count": [
+      3511,
+      8361,
+      6128,
+      0
+    ]
+  },
+  "phase_hold_bound": {
+    "max_missed_frames": 6,
+    "example_phase_and_holds": [
+      0,
+      [
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0
+      ]
+    ],
+    "model": "three admitted throughout; holds allowed in phase0/1, forced advance phase2/3; geometry ignored (conservative)"
+  },
+  "critical_reclassification": {
+    "counts": {
+      "death": 22,
+      "recoil": 7
+    },
+    "witnesses": [
+      [
+        202,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        1954,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        2921,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        3224,
+        1,
+        "death",
+        6,
+        9
+      ],
+      [
+        4927,
+        2,
+        "death",
+        6,
+        9
+      ],
+      [
+        5247,
+        1,
+        "recoil",
+        6,
+        9
+      ],
+      [
+        6195,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        6273,
+        1,
+        "death",
+        6,
+        9
+      ],
+      [
+        6424,
+        0,
+        "recoil",
+        6,
+        9
+      ],
+      [
+        6449,
+        0,
+        "death",
+        7,
+        10
+      ],
+      [
+        6764,
+        2,
+        "death",
+        7,
+        9
+      ],
+      [
+        6766,
+        2,
+        "death",
+        7,
+        9
+      ],
+      [
+        6768,
+        2,
+        "death",
+        7,
+        8
+      ],
+      [
+        6770,
+        2,
+        "death",
+        7,
+        8
+      ],
+      [
+        7301,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        7327,
+        1,
+        "death",
+        6,
+        9
+      ],
+      [
+        7402,
+        2,
+        "death",
+        6,
+        9
+      ],
+      [
+        7461,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        9156,
+        0,
+        "recoil",
+        6,
+        9
+      ],
+      [
+        9158,
+        0,
+        "recoil",
+        6,
+        9
+      ],
+      [
+        9160,
+        0,
+        "recoil",
+        6,
+        9
+      ],
+      [
+        9162,
+        0,
+        "recoil",
+        6,
+        9
+      ],
+      [
+        9164,
+        0,
+        "recoil",
+        6,
+        9
+      ],
+      [
+        9237,
+        1,
+        "death",
+        7,
+        8
+      ],
+      [
+        10811,
+        0,
+        "death",
+        7,
+        9
+      ],
+      [
+        13092,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        13096,
+        0,
+        "death",
+        6,
+        9
+      ],
+      [
+        15601,
+        0,
+        "death",
+        7,
+        8
+      ],
+      [
+        16771,
+        2,
+        "death",
+        7,
+        9
+      ]
+    ]
+  },
+  "warning_end": {
+    "strategic": {
+      "dead_or_removed": 120,
+      "strike": 13,
+      "recoil": 99,
+      "life_or_stage_reset": 2
+    },
+    "aggressive": {
+      "recoil": 9,
+      "strike": 16,
+      "dead_or_removed": 19
+    },
+    "novice": {
+      "dead_or_removed": 6,
+      "recoil": 8,
+      "strike": 14,
+      "life_or_stage_reset": 2
+    }
+  },
+  "maps": {
+    "1_L1": {
+      "centers": 15005,
+      "components": [
+        15005
+      ],
+      "open_fraction": 0.6591258510871952
+    },
+    "2_L1": {
+      "centers": 16237,
+      "components": [
+        16237
+      ],
+      "open_fraction": 0.7132440149352075
+    },
+    "3_L1": {
+      "centers": 16045,
+      "components": [
+        16045
+      ],
+      "open_fraction": 0.7048100153744784
+    },
+    "4_L1": {
+      "centers": 16429,
+      "components": [
+        16429
+      ],
+      "open_fraction": 0.7216780144959367
+    },
+    "5_L1": {
+      "centers": 15517,
+      "components": [
+        15517
+      ],
+      "open_fraction": 0.6816165165824731
+    },
+    "6_L1": {
+      "centers": 15565,
+      "components": [
+        15565
+      ],
+      "open_fraction": 0.6837250164726554
+    },
+    "7_L1": {
+      "centers": 15245,
+      "components": [
+        15245
+      ],
+      "open_fraction": 0.6696683505381067
+    },
+    "8_L1": {
+      "centers": 15853,
+      "components": [
+        15853
+      ],
+      "open_fraction": 0.6963760158137492
+    },
+    "1_L2": {
+      "centers": 11780,
+      "components": [
+        11780
+      ],
+      "open_fraction": 0.577083231274188
+    },
+    "2_L2": {
+      "centers": 12173,
+      "components": [
+        12173
+      ],
+      "open_fraction": 0.5963356684465781
+    },
+    "3_L2": {
+      "centers": 12670,
+      "components": [
+        12670
+      ],
+      "open_fraction": 0.6206828981531377
+    },
+    "4_L2": {
+      "centers": 12229,
+      "components": [
+        12229
+      ],
+      "open_fraction": 0.5990790182726694
+    },
+    "5_L2": {
+      "centers": 12310,
+      "components": [
+        12310
+      ],
+      "open_fraction": 0.6030470778425513
+    },
+    "6_L2": {
+      "centers": 11525,
+      "components": [
+        11525
+      ],
+      "open_fraction": 0.5645911918875226
+    },
+    "7_L2": {
+      "centers": 11958,
+      "components": [
+        11958
+      ],
+      "open_fraction": 0.585803164649978
+    },
+    "8_L2": {
+      "centers": 11877,
+      "components": [
+        11877
+      ],
+      "open_fraction": 0.5818351050800961
+    },
+    "1_L3": {
+      "centers": 8186,
+      "components": [
+        8186
+      ],
+      "open_fraction": 0.4867114572804566
+    },
+    "2_L3": {
+      "centers": 7240,
+      "components": [
+        7240
+      ],
+      "open_fraction": 0.43046554491943634
+    },
+    "3_L3": {
+      "centers": 9076,
+      "components": [
+        9076
+      ],
+      "open_fraction": 0.5396278018907188
+    },
+    "4_L3": {
+      "centers": 7426,
+      "components": [
+        7426
+      ],
+      "open_fraction": 0.44152446637731135
+    },
+    "5_L3": {
+      "centers": 8716,
+      "components": [
+        8716
+      ],
+      "open_fraction": 0.5182234377787026
+    },
+    "6_L3": {
+      "centers": 6618,
+      "components": [
+        6618
+      ],
+      "open_fraction": 0.39348356025923065
+    },
+    "7_L3": {
+      "centers": 8364,
+      "components": [
+        8364
+      ],
+      "open_fraction": 0.4972947262025091
+    },
+    "8_L3": {
+      "centers": 7022,
+      "components": [
+        7022
+      ],
+      "open_fraction": 0.41750401331827103
+    }
+  },
+  "bus": {
+    "records": 13957316,
+    "windows": 640,
+    "ledger_count_beam_min_max_scan_min_max": {
+      "f12c:reg02": [
+        56743,
+        162,
+        219,
+        44,
+        226
+      ],
+      "f12e:reg1b": [
+        56743,
+        9,
+        9,
+        45,
+        227
+      ],
+      "f137:reg0e": [
+        55509,
+        51,
+        51,
+        45,
+        227
+      ],
+      "f13b:reg1f": [
+        55509,
+        75,
+        75,
+        45,
+        227
+      ],
+      "f14d:reg08": [
+        1234,
+        69,
+        75,
+        107,
+        117
+      ],
+      "f151:reg0e": [
+        1234,
+        84,
+        90,
+        107,
+        117
+      ],
+      "f153:reg1f": [
+        1234,
+        93,
+        99,
+        107,
+        117
+      ],
+      "f169:reg02": [
+        56743,
+        144,
+        189,
+        45,
+        227
+      ],
+      "f16b:reg1b": [
+        56743,
+        9,
+        9,
+        46,
+        228
+      ],
+      "f172:reg1e": [
+        56743,
+        45,
+        45,
+        46,
+        228
+      ],
+      "f18a:reg1c": [
+        56722,
+        114,
+        132,
+        46,
+        228
+      ]
+    }
+  },
+  "pair_second_cycles": {
+    "groups": [
+      3,
+      4,
+      5,
+      3,
+      2,
+      2,
+      3,
+      3,
+      2,
+      2,
+      5,
+      3,
+      3,
+      3,
+      2,
+      2,
+      3,
+      3,
+      2,
+      2,
+      5,
+      3,
+      2,
+      3,
+      3
+    ],
+    "base": 73,
+    "indirect_page_penalty_upper": 3,
+    "note": "after WSYNC release through next WSYNC store; ordinary visible path only; not switch/terminal WCET"
+  }
+}
