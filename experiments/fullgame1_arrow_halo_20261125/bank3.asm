@@ -1044,7 +1044,7 @@ AttackRadiusImpl:
         sta HaloRadius
 XVKeepRendered:
         rts
-HaloSound: dc.b $10,$20,$30
+HaloSound: dc.b 0,0,0
         ds $F680-*,0
         ORG $F680
 GameBankEnter:
@@ -1328,7 +1328,7 @@ FreshAttack:
         cmp SoundFrames
         bcc AttackRadius
         sta SoundFrames
-        bne AttackRadius       ; all level halo cues are nonzero
+        beq AttackRadius       ; XXII: hum is state-driven, no cast request
 StartWaitPress:
         lda #0
         sta AttackState       ; the start press is consumed by the latch

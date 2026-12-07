@@ -27,10 +27,11 @@ AudioCold:
         nop
         ORG $F100
 AudioEngine:
-        ; Channel0 and channel1 can accept different simultaneous events
-        ; in a single physical frame. Neither starves the other queue.
         lda SoundReq
         beq NoNewEvent0
+        lda Voice0
+        and #$0F
+        beq AcceptVoice0
         lda Voice0
         and #$F0
         cmp SoundReq
@@ -43,7 +44,7 @@ AcceptVoice0:
         lsr
         lsr
         tax
-        lda AudioLengths,x
+        lda AudioLengths0,x
         ora SoundReq
         sta Voice0
 NoNewEvent0:
@@ -51,6 +52,16 @@ NoNewEvent0:
         sta SoundReq
         lda SoundReq1
         beq NoNewEvent1
+        cmp #$D0
+        bne CheckVoice1
+        bit $B3
+        bpl CheckVoice1
+        lda #$E0
+        sta SoundReq1
+CheckVoice1:
+        lda Voice1
+        and #$0F
+        beq AcceptVoice1
         lda Voice1
         and #$F0
         cmp SoundReq1
@@ -63,13 +74,12 @@ AcceptVoice1:
         lsr
         lsr
         tax
-        lda AudioLengths,x
+        lda AudioLengths1,x
         ora SoundReq1
         sta Voice1
 NoNewEvent1:
         lda #0
         sta SoundReq1
-NoNewEvent:
         lda Voice0
         and #$0F
         beq MuteVoice0
@@ -82,20 +92,26 @@ NoNewEvent:
         lsr
         lsr
         tax
-        lda AudioTypes,x
+        lda AudioTypes0,x
         sta AUDC0
         cpx #6
-        bne Voice0Sweep
-        lda AudioMelody,y   ; three ascending notes at the end of a wave
-        bne Voice0Pitch
-Voice0Sweep:
+        beq Melody0
+        cpx #4
+        beq Fall0
         tya
+        bne Sweep0
+Fall0:
+        tya
+        eor #15
+Sweep0:
         lsr
         lsr
         clc
-        adc AudioPitches,x
-        and #$1F
-Voice0Pitch:
+        adc AudioPitches0,x
+        bne Pitch0
+Melody0:
+        lda AudioMelody,y
+Pitch0:
         sta AUDF0
         lda AudioEnvelope,y
         sta AUDV0
@@ -103,6 +119,18 @@ Voice0Pitch:
 MuteVoice0:
         lda #0
         sta Voice0
+        lda $9E
+        beq Silence0
+        ldx $82
+        lda #12
+        sta AUDC0
+        lda #26
+        sta AUDF0
+        lda HumVolume,x
+        bne Volume0
+Silence0:
+        lda #0
+Volume0:
         sta AUDV0
 TickVoice1:
         lda Voice1
@@ -117,21 +145,24 @@ TickVoice1:
         lsr
         lsr
         tax
-        lda AudioTypes,x
+        lda AudioTypes1,x
         sta AUDC1
         tya
+        cpx #13
+        bcc Sweep1
+        eor #15
+Sweep1:
         lsr
         lsr
         clc
-        adc AudioPitches,x
-        and #$1F
+        adc AudioPitches1,x
         sta AUDF1
         lda AudioEnvelope,y
-        cpx #11           ; sword warning: two separated urgent pulses
+        cpx #11
         bne VolumeVoice1
-        cpy #7
+        cpy #9
         bcs VolumeVoice1
-        cpy #4
+        cpy #6
         bcc VolumeVoice1
         lda #0
 VolumeVoice1:
@@ -140,20 +171,44 @@ VolumeVoice1:
 MuteVoice1:
         lda #0
         sta Voice1
+        lda Voice0
+        beq Silence1
+        lda $9E
+        beq Silence1
+        ldx $82
+        lda #12
+        sta AUDC1
+        lda #26
+        sta AUDF1
+        lda HumVolume,x
+        bne VolumeIdle1
+Silence1:
+        lda #0
+VolumeIdle1:
         sta AUDV1
 AudioReturn:
         jmp AudioBankReturn
-AudioTypes:
-        dc.b 0,4,12,4,8,4,4,1,8,8,8,1,8,4,12,4
-AudioPitches:
-        dc.b 0,26,18,11,14,15,8,26,8,24,13,26,7,5,24,14
-AudioLengths:
-        dc.b 0,9,10,11,7,12,15,6,5,4,6,11,10,14,15,10
+; New event IDs use old mailbox byte ordering: higher ID wins.
+; ch0: launch 1, shield 2, hit 3, death 4, upgrade 5, clear 6, extra life 7, Ranger draw 8, start F.
+; ch1: swing A, telegraph B, injury D, life loss E, Game Over F.
+AudioTypes0:
+        dc.b 0,4,1,8,8,4,4,4,12,0,0,0,0,0,0,4
+AudioPitches0:
+        dc.b 0,5,12,20,13,15,8,5,18,0,0,0,0,0,0,14
+AudioLengths0:
+        dc.b 0,3,4,4,8,12,15,14,12,0,0,0,0,0,0,10
+AudioTypes1:
+        dc.b 0,0,0,0,0,0,0,0,0,0,3,1,0,12,12,12
+AudioPitches1:
+        dc.b 0,0,0,0,0,0,0,0,0,0,6,26,0,15,21,27
+AudioLengths1:
+        dc.b 0,0,0,0,0,0,0,0,0,0,4,11,0,9,13,15
 AudioEnvelope:
-        dc.b 0,1,2,2,3,4,5,5,6,7,8,9,10,10,10,10
+        dc.b 0,1,2,3,4,5,6,7,8,9,10,10,10,10,10,10
 AudioMelody:
         dc.b 12,12,12,12,12,12,15,15,15,15,15,19,19,19,19,19
-
+HumVolume:
+        dc.b 0,4,7,10
         ORG $F300
         MAC HudCombineRow
         lda {1} + {3} * 10,x
