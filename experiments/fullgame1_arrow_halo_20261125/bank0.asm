@@ -309,7 +309,7 @@ IXKnightCombat:
         beq KnightDefeated
         bcc KnightDefeated
         sta K1Alive,x
-        lda #$90               ; short existing impact envelope
+        lda #$30               ; XXII nonfatal impact
         jsr QueueSound
         jmp KnockBankEnter
 KnightDefeated:
@@ -613,7 +613,7 @@ DamagePlayer:
         sta HaloFrames        ; cancel old cast on actual damage, including respawn
         lda #$48          ; XVIII-G: eight reaction frames, then 28 invulnerable
         sta Invuln
-        lda #$C0
+        lda #$D0
         jsr QueueSound
         lda Level
         cmp #1
@@ -626,7 +626,7 @@ DamageLife:
         beq DamageDone
         dec Lives
         bne LifeRemains
-        lda #$E0
+        lda #$F0
         jsr QueueSound
 LifeRemains:
         lda #$90          ; 16 physical frames of death at original position
@@ -729,8 +729,8 @@ XVIKnightKilled:
         lda K1Facing,x
         and #8
         sta K1Facing,x
-        lda #$A0
-        jmp XVIIQueueDeath
+        lda #$40
+        jmp QueueSound
 XVIKnightCorpse:
         dec K1Alive,x
         lda K1Alive,x
@@ -753,8 +753,8 @@ XVIRangerKilled:
         sta ArrowDY
         sta RDraw
         sta RRelease
-        lda #$A0
-        jmp XVIIQueueDeath
+        lda #$40
+        jmp QueueSound
 XVIRangerCorpse:
         dec RCool
         bne XVICorpseDone
@@ -1268,7 +1268,7 @@ ArrowCooldownSet:
         ldx Stage
         lda RangerCooldowns,x
         sta RCool
-        lda #$80
+        lda #$10
         jsr QueueSound
 SpawnDone:
         rts
@@ -1556,7 +1556,7 @@ ExtraLife:
         cmp #9
         bcs NoExtraLife
         inc Lives
-        lda #$D0
+        lda #$70
         jsr QueueSound
 NoExtraLife:
         inc StageKills
@@ -1994,7 +1994,7 @@ RangerAimWindow:
 RangerStartAim:
         lda #30
         sta RDraw
-        lda #$70
+        lda #$80
         jmp QueueSound
 RangerThreat:
         lda RAlive
