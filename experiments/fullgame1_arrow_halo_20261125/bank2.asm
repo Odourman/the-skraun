@@ -551,7 +551,7 @@ ApplySwordDamage:
         sta HaloRadius
         lda #$58         ; XVIII-G: eight reaction frames, then 52 invulnerable
         sta Invulnerable
-        lda #$C0
+        lda #$D0
         cmp $85
         bcc DamageAlreadyQueued
         sta $85
@@ -564,7 +564,7 @@ DamageAlreadyQueued:
 LoseLife:
         dec Lives
         bne ExtraLifeStillHere
-        lda #$E0
+        lda #$F0
         sta $85
 ExtraLifeStillHere:
         lda #$90
@@ -752,7 +752,7 @@ ArrowHaloAbsY:
         tay
         lda $E9
         jsr OctagonOutside
-        bcc ArrowDestroy
+        bcc ArrowShieldZap
 TestArrowBody:
         lda ArrowCool
         bne TestArrowWalls
@@ -807,11 +807,12 @@ ArrowWallBand:
         bcc ArrowDestroy
 ArrowDone:
         rts
-ArrowDestroy:
-        lda #$90          ; projectile hits world/halo/player/edge
+ArrowShieldZap:
+        lda #$20          ; actual magic interception only
         cmp SoundFrames
-        bcc ArrowSoundHigherPriority
+        bcc ArrowDestroy
         sta SoundFrames
+ArrowDestroy:
 ArrowSoundHigherPriority:
         lda #0
         sta ArrowDX
