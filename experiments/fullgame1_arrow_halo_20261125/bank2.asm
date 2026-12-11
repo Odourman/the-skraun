@@ -543,6 +543,21 @@ XVIInjuryStore:
         sta Invulnerable
 XVIInjuryDone:
         rts
+        ORG $F351
+; Diagnostic geometry-aware body mask after P1 admission. Preserve old phase mask for secondary handoff.
+XXGeoTail:
+        lda $B0
+        bne XXGeoFallback
+        lda XXGeoMasks,y
+        jmp XXStoreMask
+XXGeoFallback:
+        lda FrameCount
+        lsr
+        lda #$55
+        bcc XXGeoStore
+        eor #$FF
+XXGeoStore:
+        jmp XXStoreMask
         ORG $F37A
 ApplySwordDamage:
         ; XV: cancel old cast on actual projectile damage / relocation.
@@ -666,6 +681,9 @@ MirrorRects:
 RepeatRects:
         dc.b 9,32,21,52,89,112,21,52,21,48,133,156,101,128,133,156
 
+        ORG $F44C
+XXGeoMasks:
+        dc.b $7F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F,$0F,$8F,$87,$87,$87,$C7,$C3,$C3,$C3,$E3,$E1,$E1,$E1,$F1,$F0,$F0,$F0,$F8,$F8,$F8,$F8,$FC,$FC,$FC,$FC,$FE,$FE,$FE,$FE
         ORG $F480
 ; XVI-A: former bank3 F8E1 code moved off the arrow table guard.
 ; All uses are VBLANK before P1 planner changes KnightX ($AF).
@@ -1126,6 +1144,7 @@ XXCheckOverlap:
         adc #20
         cmp #40
         bcs XXPlanReturn
+        tay
         lda $D1,x
         sec
         sbc PlayerY
@@ -1133,11 +1152,7 @@ XXCheckOverlap:
         adc #24
         cmp #48
         bcs XXPlanReturn
-        lda FrameCount
-        lsr
-        lda #$55
-        bcc XXStoreMask
-        eor #$FF
+        jmp XXGeoTail
 XXStoreMask:
         sta $A6
 XXPlanReturn:
