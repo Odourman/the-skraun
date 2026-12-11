@@ -624,8 +624,8 @@ DamageDone:
 DamageLife:
         lda Lives
         beq DamageDone
-        dec Lives
-        bne LifeRemains
+        lda #0
+        sta Lives
         lda #$F0
         jsr QueueSound
 LifeRemains:
@@ -1530,34 +1530,8 @@ ScoreSaturated:
         sta ScoreHi
         sta ScoreLo
 ScoreIncreaseDone:
-        lda ScratchIX
-        clc
-        adc BonusLo
-        sta BonusLo
-        lda BonusHi
-        adc #0
-        sta BonusHi
-        lda BonusHi
-        cmp #$4E             ; 20,000-point threshold ($4E20)
-        bcc NoExtraLife
-        bne ExtraLife
-        lda BonusLo
-        cmp #$20
-        bcc NoExtraLife
-ExtraLife:
-        sec
-        lda BonusLo
-        sbc #$20
-        sta BonusLo
-        lda BonusHi
-        sbc #$4E
-        sta BonusHi
-        lda Lives
-        cmp #9
-        bcs NoExtraLife
-        inc Lives
-        lda #$70
-        jsr QueueSound
+        jmp NoExtraLife
+        ds $F995-*,0
 NoExtraLife:
         inc StageKills
         lda StageKills
