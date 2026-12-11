@@ -266,7 +266,7 @@ InitializeGame:
         sta Stage
         sta StageDir
         sta Level
-        lda #3
+        lda #1
         sta Lives
         lda #0
         sta ScoreLo
@@ -577,8 +577,8 @@ DamageAlreadyQueued:
         dec Level
         rts
 LoseLife:
-        dec Lives
-        bne ExtraLifeStillHere
+        lda #0
+        sta Lives
         lda #$F0
         sta $85
 ExtraLifeStillHere:
@@ -729,6 +729,13 @@ ArrowCooldownDone:
         bne ArrowIsActive
         rts
 ArrowIsActive:
+        jsr ArrowSubstep
+        lda ArrowDX
+        beq FastDone
+        jmp FastBudget
+FastDone:
+        rts
+ArrowSubstep:
         ; A single 6502 pixel step every active frame: 3/4-frame cadence
         ; in F1 was measured faster than the attempted #1-mask half-rate.
         jsr StepArrow
@@ -844,6 +851,13 @@ ArrowCoreHalfH:
         dc.b 0,6,9,13
 
         ; Exact corresponding shared-address bank trampolines.
+FastCadence:
+        lda FrameCount
+        lsr
+        bcs FastCadenceDone
+        jmp ArrowSubstep
+FastCadenceDone:
+        rts
         ORG $F5F7
         jmp PlanP1
 PlanP1Return:
@@ -853,16 +867,8 @@ XVIDeathTick:
         lda Invulnerable
         cmp #$80
         bne XVIDeathHold
-        lda Lives
-        beq XVIFinalDeath
-        lda #60
-        sta Invulnerable
-        lda #80
-        sta PlayerX
-        lda #88
-        sta PlayerY
-        lda #2
-        bne XVIDeathActors
+        jmp XVIFinalDeath
+        ds $F619-*,0
 XVIFinalDeath:
         lda #0
         sta Invulnerable
@@ -938,6 +944,20 @@ GameBankReset:
 
         ; F6 independent bank0 call. Following JMP fetched after switch
         ; at same PC in bank0 ($F6C3); bank2 owns the return RTS at $F6D3.
+        ORG $F6A6
+FastBudget:
+        bit $0285
+        bmi FastBudgetDone
+        lda $0284
+        cmp #14
+        bcc FastBudgetDone
+        cmp #35
+        bcs FastBudgetRearm
+        jmp FastCadence
+FastBudgetRearm:
+        jmp H9RearmSound
+FastBudgetDone:
+        rts
         ORG $F6C0
 ActorBankEnter:
         lda $FFF6
