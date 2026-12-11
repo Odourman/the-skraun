@@ -124,7 +124,7 @@ MuteVoice0:
         ldx $82
         lda #12
         sta AUDC0
-        lda #26
+        lda #31
         sta AUDF0
         lda HumVolume,x
         bne Volume0
@@ -178,7 +178,7 @@ MuteVoice1:
         ldx $82
         lda #12
         sta AUDC1
-        lda #26
+        lda #31
         sta AUDF1
         lda HumVolume,x
         bne VolumeIdle1

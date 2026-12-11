@@ -953,7 +953,7 @@ PrepareHudLife:
         sta COLUBK         ; the HUD is black even in the dark blue arenas
         lda #$21          ; duplicate after rows 0 and 5 of seven physical rows
         sta JoyState       ; movement input is dead until the next frame
-        ldy Lives
+        ldy #10
         bne HudLivePointer
         lda #1
         sta HudLifePtr
@@ -961,7 +961,8 @@ PrepareHudLife:
         sta HudLifePtr+1
         bne HudIndices
 HudLivePointer:
-        lda HudLifeOffsets,y
+        lda #50
+        nop
         clc
         adc #<HudLifeDigits
         sec
@@ -1294,7 +1295,6 @@ ExtraArtHi:
         ORG $F9B2
 UpdateAttack:
         ; The release latch follows hardware even during RESET or loss.
-        jsr AttackCooldownTick
         lda HaloFrames
         beq ReadFire
         dec HaloFrames
@@ -1315,20 +1315,14 @@ FirePressed:
         bmi AttackRadius
         lda AttackState
         bmi StartWaitPress
-        and #$7C
+        lda HaloRadius
         bne AttackRadius
 FreshAttack:
-        ldx Level
-        lda AttackCooldownTotal-1,x
+        lda #0
         sta AttackState
         lda #12
         sta HaloFrames
-        ldx Level
-        lda HaloSound-1,x
-        cmp SoundFrames
-        bcc AttackRadius
-        sta SoundFrames
-        beq AttackRadius       ; XXII: hum is state-driven, no cast request
+        jmp AttackRadius
 StartWaitPress:
         lda #0
         sta AttackState       ; the start press is consumed by the latch
