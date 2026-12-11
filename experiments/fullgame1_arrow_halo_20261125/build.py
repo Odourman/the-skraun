@@ -8,8 +8,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "arrow_halo_romdev4"
 OUT.mkdir(parents=True, exist_ok=True)
-EXPECTED = "01c1e05c782d221939438664eb533841e2fac2c7f80caf873c849d66ea821198"  # XXII-D frozen developer candidate
-FROZEN_BASE = "7d8794d71f5ccb39d979d13382007f5fbafa27ae"
+EXPECTED = "84b8afa98b4eb0b7550830fa1d38da8fee46e646ac7f126a24b1c6380e8150c5"  # MAT Balanced frozen reserve
+FROZEN_BASE = "ed49e4e108309da54c23d9b34bd03847de7ad9ff"
 parts = []
 usage = []
 for n in range(4):
