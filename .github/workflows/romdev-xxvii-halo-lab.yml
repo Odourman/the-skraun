@@ -1,0 +1,90 @@
+name: ROMDEV XXVII halo lab native build (not acceptance)
+on:
+  push:
+    branches: [experiment/romdev-xxvii-halo-lab-20261212]
+    paths: [.github/workflows/romdev-xxvii-halo-lab.yml, experiments/xxvii_halo_lab/make27.py]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15923141516
+          repository: Odourman/The-Cabin-Atari2600
+          run-id: 47496574273
+          github-token: ${{ github.token }}
+          path: shared-toolchain
+          merge-multiple: true
+      - name: Restore exact approved V1 and qualify X11
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0 libpng16-16 libgl1 ffmpeg
+          mkdir -p kit-root host-compat
+          echo 'ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz' | sha256sum -c
+          tar -xzf shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz -C kit-root
+          cat >host-compat/magick <<'SH'
+          #!/bin/sh
+          if test "$1" = import; then shift; exec /usr/bin/import "$@"; fi
+          exec /usr/bin/convert "$@"
+          SH
+          chmod +x host-compat/magick
+          export PATH="$PWD/host-compat:$PWD/kit-root/kit/bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/kit-root/kit/lib"
+          bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results | tee smoke-complete.log
+          grep -q '^SMOKE_PASS' smoke-complete.log
+          echo "$PWD/kit-root/kit/bin" >>"$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$PWD/kit-root/kit/lib" >>"$GITHUB_ENV"
+      - name: Reproduce XXV-D2 and build XXVI-A twice
+        run: |
+          set -euxo pipefail
+          src=experiments/fullgame1_arrow_halo_20261125
+          mkdir -p baseline evidence
+          git archive 96dec012a6ef801bb0cc2d5edb5d14baa3f0f7a0 "$src" | tar -x -C baseline
+          python3 "baseline/$src/build.py" | tee evidence/baseline-build.log
+          python3 "$src/build.py" | tee evidence/repair-build1.log
+          cp build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin evidence/first.bin
+          python3 "$src/build.py" | tee evidence/repair-build2.log
+          cmp evidence/first.bin build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          echo 'fe25ea2001f7a9c5bc64fa19eba1009c9f2cc76e0c1f902d2d4a1332bab78854  baseline/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin' | sha256sum -c
+          echo 'a9f33c90fb56089353e32a67c2eb39a774a5d97f5ed4a2c226762572fc60631c  evidence/first.bin' | sha256sum -c
+      - name: Build all laboratory variants twice from exact protected base
+        run: |
+          set -euxo pipefail
+          mkdir -p base/XXVI_A variants
+          cp experiments/fullgame1_arrow_halo_20261125/bank*.asm base/XXVI_A/
+          cp evidence/first.bin base/XXVI_A/rom.bin
+          python3 experiments/xxvii_halo_lab/make27.py | tee evidence/lab-build.log
+          test "$(find variants -name rom.bin | wc -l)" -eq 10
+          sha256sum -c experiments/xxvii_halo_lab/expected.sha256
+      - name: Stock Stella and Gopher
+        run: |
+          set -euo pipefail
+          d="$PWD/native-stella"
+          mkdir -p "$d/config/stella"
+          cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
+          printf 'trapWrite $00\nexec %s/docs/romdev_final/ci/stage2_L3.script\nprint _scanEnd\nsaveSes %s/session.txt\n' "$PWD" "$d" >"$d/commands"
+          result=0
+          timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$d/config" SKRAUN_COMMANDS="$d/commands" LD_PRELOAD="$d/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 evidence/first.bin >"$d/stella.log" 2>&1 || result=$?
+          test "$result" -eq 0 || test "$result" -eq 124
+          python3 docs/romdev_final/ci/xiii_native_check.py "$d" build/arrow_halo_romdev4/bank3.lst evidence/first.bin
+          export XDG_CONFIG_HOME="$PWD/gopher-config"
+          gopher2600 regress add -frames 1800 -tv NTSC -mapping F6 evidence/first.bin
+          gopher2600 regress run | tee evidence/gopher.log
+          grep -q '1 success, 0 fail' evidence/gopher.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skraun-xxvii-lab-native
+          path: |
+            smoke-results
+            smoke-complete.log
+            evidence
+            native-stella
+            variants
+            build/arrow_halo_romdev4
