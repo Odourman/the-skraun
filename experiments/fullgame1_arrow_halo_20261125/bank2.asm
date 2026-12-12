@@ -852,10 +852,10 @@ ArrowCoreHalfH:
 
         ; Exact corresponding shared-address bank trampolines.
 FastCadence:
-        lda FrameCount
-        lsr
-        bcs FastCadenceDone
-        jmp ArrowSubstep
+        jsr ArrowSubstep
+        lda ArrowDX
+        beq FastCadenceDone
+        jmp XXIVGuard3
 FastCadenceDone:
         rts
         ORG $F5F7
@@ -1827,6 +1827,31 @@ H9RearmSound:
         sta $8A
         lda #0
         sta $0294
+        rts
+        ORG $FFA4
+XXIVGuard3:
+        bit $0285
+        bmi XXIVGuardDone
+        lda $0284
+        cmp #10
+        bcc XXIVGuardDone
+        cmp #35
+        bcs XXIVGuardRearm
+        jsr ArrowSubstep
+        lda ArrowDX
+        beq XXIVGuardDone
+        ; fourth step uses original guard without repeating optional steps
+        bit $0285
+        bmi XXIVGuardDone
+        lda $0284
+        cmp #10
+        bcc XXIVGuardDone
+        cmp #35
+        bcs XXIVGuardRearm
+        jmp ArrowSubstep
+XXIVGuardRearm:
+        jmp H9RearmSound
+XXIVGuardDone:
         rts
         ORG $FFE0
 KnockBankReturn:
