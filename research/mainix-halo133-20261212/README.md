@@ -1,0 +1,7 @@
+# Reproduce Issue 133 (SOURCE_ONLY)
+Python 3, numpy >=2, Pillow. No Atari tools required; never assembles or runs ROMs. Fetch original frozen archives from Drive: [native](https://drive.google.com/file/d/196zlkCcYAxVS3iFYgt7wLFrbrT0iN6Ew/view), [trace](https://drive.google.com/file/d/1Sc0WEXZBaPTaKOpd4iJ0z_Wvh6lPEqgv/view), [source/tests](https://drive.google.com/file/d/1Ohkcu6uyLNpHsiwA73HaFdfMYDJhJ68b/view). Match SHA256 in results/inputs.json. Actual commands (archive names as downloaded):
+```
+python analyze_halo.py THE_SKRAUN_XXVI_A_NATIVE.zip XXVII_REGRESSION_GEOMETRY_TRACE.zip XXVII_SOURCE_AND_TESTS.zip --out results --quick
+python refinements.py THE_SKRAUN_XXVI_A_NATIVE.zip XXVII_REGRESSION_GEOMETRY_TRACE.zip --out results
+```
+Quick is the executed bounded 80-state exact model; additional script expands endpoint sweep to all 62,648 legal centers, fixed-placement 484 states, shared-byte 121 X values, and contact/schedule enumeration. Optional larger exact sweep was not executed. The PNG panels are SOURCE_ONLY, not emulator captures: family order P0 only, PF2 static, PF12 static, PF012 static, PF2 independent, PF12 independent, PF012 independent; gold covered target, red uncovered, muted green walls. Candidate rows and fixed extent CSV are gzip-compressed for distribution; decompress with `gzip -dk results/*.csv.gz` or regenerate. No production ASM or ROM in this bundle. See REPORT.md, inputs.json and SHA256SUMS.txt. All values are bounded by stated modeling assumptions.

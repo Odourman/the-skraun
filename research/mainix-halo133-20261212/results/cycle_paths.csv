@@ -1,0 +1,23 @@
+path,nominal,conservative,slack,sites,notes
+PairFirst normal P0 active,58,60,16,F12E-F163 -> F169,WorldPF and hypothetical PF2 indexed loads +1 each; FDA8+51 no crossing
+PairFirst normal P0 blank,48,50,26,F12E-F168 -> F169,same pointer bound
+PairColor A7 active,61,61,15,F140-F163 -> F169,COLUPF clock69; PF1 clear84; PF2 clear93
+PairColor A2 active,63,63,13,F148-F163 -> F169,COLUPF clock75; PF1 clear90; PF2 clear99
+PairColor A7 blank,51,51,25,F140-F168 -> F169,unchanged sentinel branch
+PairColor A2 blank,53,53,23,F148-F168 -> F169,unchanged sentinel branch
+PairSecond both active,73,75,1,F16B-F19A -> F12C,M1 and P1 indirect indexed +1 each; L3 P0 same page; branch same page
+PairSecond P1 blank P0 active,68,69,7,F16B-F19A -> F12C,M1 page crossing
+PairSecond P1 active P0 blank,66,68,8,F16B-F1A2 -> F12C,M1/P1 page crossings
+PairSecond both blank,61,62,14,F16B-F1A2 -> F12C,M1 crossing
+Switch entry d=0,59,60,16,F16B-F186 -> FF61-FF73,delay0; arrow +1
+Switch entry d=1..3,74,75,1,F16B-F186 -> FF61-FF73,59+5*d; planner absolute x90..149 -> d0..3
+Switch entry fine-only,58,59,17,F16B-F186 -> FF61-FF73,negative $80 delay; no RESP1
+Switch handoff first line,71,73,3,FF75-FFA2,"HMOVE c3, GRP0 c6, PF1 c18/19, PF2 c26..28; planner rejects sentinels and two P0 rows"
+Switch second line tint path P0 active,68,69,7,FFA4-FFAD/FEEC -> F18C,extra tint; arrow crossing
+Switch second line world path P0 active,74,75,1,FFA4-FFAD/FEEC -> F18C,world fallback; arrow crossing; normal L3 gfx same page
+Second hot + one unconditional STA,76,78,-2,hypothesis,fails worst-case; excludes new load
+Second hot + independent PF load/store,81,84,-8,hypothesis,one extra 5/6+3; prior PF2 fail pattern
+Second hot guarded prebias P0,63,66,10,hypothesis,replace TXA SEC SBC CMP BCS TAY LDA AND by TXA TAY LDA AND; +M1/P1/P0 crossing
+Second prebias + two dynamic PF writes,79,84,-8,hypothesis,two 5/6+3 reads/writes; ignores extra index setup
+Second prebias + one dynamic + one zero PF,76,80,-4,hypothesis,8+5; ignores extra index setup
+Second prebias + shared GRP0 store + zero clear,71,74,2,hypothesis,3+5; fixed local shared-mask witness only; no timing proof
