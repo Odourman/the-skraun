@@ -914,9 +914,9 @@ SwordTryAdvance:
 SwordAdvanceDone:
         rts
 SwordWarnX:
-        dc.b 0,12,16,24
+        dc.b 0,9,13,19
 SwordWarnY:
-        dc.b 0,9,13,18
+        dc.b 0,7,10,13
 
         ORG $F580
 ; Mode high nibble 1..4 = edge, bit1 = returning, RRelease clip offset.
