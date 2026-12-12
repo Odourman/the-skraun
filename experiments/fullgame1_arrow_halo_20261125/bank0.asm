@@ -37,7 +37,7 @@ StageKills= $B4
 KillsNeed = $B5
 ArrowX    = $B8
 ArrowY    = $B9
-BonusLo   = $BC
+EscapedStage = $BC ; former unused bonus counter; 0 or 2
 BonusHi   = $BD
 StagePause= $BE
 SoundFrames=$BF
@@ -278,7 +278,7 @@ ClearActorRAM:
         sta Reserves
         lda #0
         sta NextSlot
-        jmp LabInitFinish
+        jmp XXIVInit
 
 Knight1Tick:
         ldx #0
@@ -948,12 +948,9 @@ EdgeLeaving:
         lda EdgeY,y
         cmp RY
         bne EdgeTarget
-        ; Do not empty the arena: two other remaining enemies required.
-        lda StageKills
-        clc
-        adc #2
-        cmp KillsNeed
-        bcc EdgeOutStep
+        ; Do not empty the arena: at least one other remaining enemy required.
+        jsr XXIVHasKnight
+        bne EdgeOutStep
         lda #1
         sta RAlive
         rts
@@ -1003,8 +1000,7 @@ EdgeDepart:
         sty RRelease
         lda #150
         sta RCool
-        lda #2
-        sta RAlive
+        jmp XXIVDepart
 EdgeDone:
         rts
 EdgeEnter:
@@ -1071,8 +1067,7 @@ EdgeReturnHorizontal:
         dec RRelease
         bne EdgeDone
 EdgeFinish:
-        lda #3
-        sta RAlive
+        jsr XXIVFinish
         lda #0
         sta RRelease
         lda #30
@@ -1531,6 +1526,37 @@ ScoreSaturated:
         sta ScoreLo
 ScoreIncreaseDone:
         jmp NoExtraLife
+XXIVInit:
+        sta EscapedStage
+        jmp LabInitFinish
+XXIVDepart:
+        lda #2
+        sta RAlive
+        sta EscapedStage
+        rts
+XXIVFinish:
+        lda EscapedStage
+        ora #1
+        sta RAlive
+        rts
+XXIVAwayCheck:
+        jsr XXIVHasKnight
+        beq XXIVReturnNow
+        lda FrameCount
+        and #1
+        bne XXIVAwayDone
+        dec RCool
+        bne XXIVAwayDone
+XXIVReturnNow:
+        jmp XXIVReturnPick
+XXIVAwayDone:
+        rts
+XXIVHasKnight:
+        lda Reserves
+        and #$0F
+        ora K1Alive
+        ora K2Alive
+        rts
         ds $F995-*,0
 NoExtraLife:
         inc StageKills
@@ -1945,8 +1971,9 @@ RangerBand:
 
 RangerStandardBand:
         tya
-        cmp #28
+        cmp #44
         bcc RangerThreat
+RangerStandardHold:
         ldx Stage
         lda RCool
         cmp RetreatThreshold,x
@@ -1974,12 +2001,9 @@ RangerThreat:
         lda RAlive
         and #3
         cmp #1
-        bne RangerRetreat
-        lda StageKills
-        clc
-        adc #2
-        cmp KillsNeed
-        bcs RangerRetreat  ; do not begin a five-second empty-arena escape
+        bne XXIVThreatFallback
+        jsr XXIVHasKnight
+        beq XXIVThreatFallback  ; do not begin a five-second empty-arena escape
         lda RX
         cmp #38
         bcc RangerPickLeft
@@ -1990,7 +2014,7 @@ RangerThreat:
         bcc RangerPickTop
         cmp #118
         bcs RangerPickBottom
-        bcc RangerRetreat
+        bcc XXIVThreatFallback
 RangerPickLeft:
         lda #$11
         bne RangerCommitExit
@@ -2005,6 +2029,11 @@ RangerPickBottom:
 RangerCommitExit:
         sta RAlive
         rts
+XXIVThreatFallback:
+        tya
+        cmp #28
+        bcc RangerRetreat
+        jmp RangerStandardHold
 RangerApproach:
         ldx #0
         lda PlayerX
@@ -2067,11 +2096,8 @@ RetreatMove:
 RangerExitMove:
         jmp EdgeTraversal
 RangerAway:
-        lda FrameCount
-        and #1
-        bne AwayDone
-        dec RCool
-        bne AwayDone
+        jmp XXIVAwayCheck
+XXIVReturnPick:
         ; Select a different edge with frame/player/stage variation, try all three.
         lda FrameCount
         lsr
