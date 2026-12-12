@@ -987,9 +987,9 @@ EdgeTopOut:
         bne EdgeDone
         beq EdgeDepart
 EdgeHorizontalOut:
-        ; 2-color-clock mask shifts, one per two frames.
+        ; 2-color-clock mask shifts, one per four frames (XXVIII-R12).
         lda FrameCount
-        and #1
+        and #3
         bne EdgeDone
         inc RRelease
         inc RRelease
@@ -1059,7 +1059,7 @@ EdgeReturnTop:
         beq EdgeFinish
 EdgeReturnHorizontal:
         lda FrameCount
-        and #1
+        and #3
         bne EdgeDone
         lda RRelease
         beq EdgeFinish
