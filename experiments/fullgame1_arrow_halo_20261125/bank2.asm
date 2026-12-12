@@ -204,6 +204,12 @@ XVIReflectionShift: dc.b 0,8,6,6
 XVIYBias: dc.b 0,18,25,34
 XVIYCount: dc.b 0,39,53,71
 XVIYOffset: dc.b 0,0,39,92
+XXVResultTick:
+        lda BonusHi
+        beq XXVResultTickDone
+        dec BonusHi
+XXVResultTickDone:
+        rts
         ds $F100-*,0
         ORG $F100
 GameBankTick:
@@ -579,7 +585,7 @@ DamageAlreadyQueued:
 LoseLife:
         lda #0
         sta Lives
-        lda #$F0
+        lda #$E0          ; death cue; result cue queued on END entry
         sta $85
 ExtraLifeStillHere:
         lda #$90
@@ -868,11 +874,17 @@ XVIDeathTick:
         cmp #$80
         bne XVIDeathHold
         jmp XVIFinalDeath
+XXVFinalResult:
+        lda #31           ; first tick on death end, then 30 visible result frames
+        sta BonusHi
+        lda #$F0
+        sta $85
+        jmp GameOver
         ds $F619-*,0
 XVIFinalDeath:
         lda #0
         sta Invulnerable
-        jmp GameOver
+        jmp XXVFinalResult
 XVIDeathHold:
         lda #3
 XVIDeathActors:
@@ -1043,9 +1055,15 @@ OctagonOutside:
 AuraHitOutside:
         sec
         rts
+XXVRestart:
+        jsr InitializeGame
+        lda #0
+        sta AttackState
+        jmp GameBankReturn
         ORG $F780
 GameOverImpl:
-        ; Fresh FIRE after release starts directly, not via a second prompt.
+        ; Consume presses during result lock, require a fresh edge after.
+        jsr XXVResultTick
         lda INPT4
         bmi ResultReleased
         bit $86
@@ -1053,10 +1071,9 @@ GameOverImpl:
         lda $86
         ora #$40
         sta $86
-        jsr InitializeGame
-        lda #0
-        sta AttackState
-        jmp GameBankReturn
+        lda BonusHi
+        bne ResultStay
+        jmp XXVRestart
 ResultReleased:
         lda $86
         and #$BF

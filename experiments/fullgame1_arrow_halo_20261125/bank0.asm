@@ -626,7 +626,7 @@ DamageLife:
         beq DamageDone
         lda #0
         sta Lives
-        lda #$F0
+        lda #$E0          ; death cue; result cue queued on END entry
         jsr QueueSound
 LifeRemains:
         lda #$90          ; 16 physical frames of death at original position
@@ -1198,6 +1198,9 @@ XXIReadyRange:
 XXIRangeNormal:
         jmp KnightInRange
 ; XVI: obsolete equal-tint copy eligibility removed.
+XXIVInit:
+        sta EscapedStage
+        jmp LabInitFinish
         ds $F751-*,0
 RangerTimers:
         jmp RangerTactics
@@ -1263,7 +1266,7 @@ ArrowCooldownSet:
         ldx Stage
         lda RangerCooldowns,x
         sta RCool
-        lda #$10
+        lda #$C0          ; XXV: dedicated release cue below player injury
         jsr QueueSound
 SpawnDone:
         rts
@@ -1526,9 +1529,6 @@ ScoreSaturated:
         sta ScoreLo
 ScoreIncreaseDone:
         jmp NoExtraLife
-XXIVInit:
-        sta EscapedStage
-        jmp LabInitFinish
 XXIVDepart:
         lda #2
         sta RAlive
@@ -1540,8 +1540,12 @@ XXIVFinish:
         sta RAlive
         rts
 XXIVAwayCheck:
+        lda RCool
+        cmp #143          ; 8 half-rate ticks minimum before early return
+        bcs XXVAwayTick
         jsr XXIVHasKnight
         beq XXIVReturnNow
+XXVAwayTick:
         lda FrameCount
         and #1
         bne XXIVAwayDone

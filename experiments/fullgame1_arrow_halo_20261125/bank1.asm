@@ -52,6 +52,12 @@ NoNewEvent0:
         sta SoundReq
         lda SoundReq1
         beq NoNewEvent1
+        cmp #$C0
+        bne XXVNotLaunch
+        ldx $E1          ; only a current release, never stale launch queue
+        cpx #6
+        bcc NoNewEvent1
+XXVNotLaunch:
         cmp #$D0
         bne CheckVoice1
         bit $B3
@@ -198,11 +204,11 @@ AudioPitches0:
 AudioLengths0:
         dc.b 0,3,4,4,8,12,15,14,12,0,0,0,0,0,0,10
 AudioTypes1:
-        dc.b 0,0,0,0,0,0,0,0,0,0,3,1,0,12,12,12
+        dc.b 0,0,0,0,0,0,0,0,0,0,3,1,4,12,12,12
 AudioPitches1:
-        dc.b 0,0,0,0,0,0,0,0,0,0,6,26,0,15,21,27
+        dc.b 0,0,0,0,0,0,0,0,0,0,6,26,5,15,21,27
 AudioLengths1:
-        dc.b 0,0,0,0,0,0,0,0,0,0,4,11,0,9,13,15
+        dc.b 0,0,0,0,0,0,0,0,0,0,4,11,3,9,13,15
 AudioEnvelope:
         dc.b 0,1,2,3,4,5,6,7,8,9,10,10,10,10,10,10
 AudioMelody:
