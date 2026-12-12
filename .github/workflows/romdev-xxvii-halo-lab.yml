@@ -56,7 +56,7 @@ jobs:
       - name: Build all laboratory variants twice from exact protected base
         run: |
           set -euxo pipefail
-          mkdir -p base/XXVI_A
+          mkdir -p base/XXVI_A variants
           cp experiments/fullgame1_arrow_halo_20261125/bank*.asm base/XXVI_A/
           cp evidence/first.bin base/XXVI_A/rom.bin
           python3 experiments/xxvii_halo_lab/make27.py | tee evidence/lab-build.log
