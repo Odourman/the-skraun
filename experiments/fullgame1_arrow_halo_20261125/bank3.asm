@@ -306,7 +306,7 @@ PairColorLine:
         sta PF1
         cpy #$A7
         bne PairColorRestore
-        lda $96
+        lda $F0 ; XXXII orb color, transient below stack
         bne PairColorWrite
 PairColorRestore:
         ldy Stage
@@ -537,7 +537,7 @@ SetBallWidth:
         beq OrbColorReady
         lda #$2E
 OrbColorReady:
-        sta $96
+        sta $F0 ; XXXII orb color, transient below stack
         rts
 RasterWorldColors:
         dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
