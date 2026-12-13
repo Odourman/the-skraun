@@ -564,6 +564,20 @@ XXGeoFallback:
         eor #$FF
 XXGeoStore:
         jmp XXStoreMask
+        ORG $F367
+; XXXV: only FastBudget's BIT/INTIM underflow race enters here.
+; Preserve exact read-to-TIM1T epoch translation (30 cycles), then
+; use the existing late return: BudgetedSound would necessarily defer.
+; No extra arrow, no audio write or discarded queued request.
+XXXVFastRearm:
+        sec
+        sbc #30
+        clc
+        adc $8A
+        sta $8A
+        lda #0
+        sta $0294
+        jmp HXLateReturn
         ORG $F37A
 ApplySwordDamage:
         ; XV: cancel old cast on actual projectile damage / relocation.
@@ -968,7 +982,7 @@ FastBudget:
         bcs FastBudgetRearm
         jmp FastCadence
 FastBudgetRearm:
-        jmp H9RearmSound
+        jmp XXXVFastRearm
 FastBudgetDone:
         rts
 HXLateTrampoline:
