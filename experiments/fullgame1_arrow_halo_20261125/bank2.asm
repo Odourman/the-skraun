@@ -632,7 +632,7 @@ CopyMirror:
         sta $C0,x
         dex
         bpl CopyMirror
-        lda #$11
+        lda #$21
         sta CTRLPF       ; mirrored obstacle layout, original PLAY1-H
         rts
 InstallRepeat:
@@ -642,7 +642,7 @@ CopyRepeat:
         sta $C0,x
         dex
         bpl CopyRepeat
-        lda #$10
+        lda #$20
         sta CTRLPF       ; repeated obstacle layout, changed at stage boundary
         rts
 
@@ -651,7 +651,7 @@ SetWorldColors:
         ; HEALTH-002 CORRECTED: D4/D5 = 00:1, 10:2, 20:4, 30:8 clocks.
         lda Stage
         and #1
-        ora #$10
+        ora #$20
         sta CTRLPF
         ldx Stage
         lda WorldPFColors,x
@@ -1096,7 +1096,7 @@ HXLateReturn:
         ldx Stage
         txa
         and #1
-        ora #$10
+        ora #$20
         sta CTRLPF
         lda WorldPFColors,x
         sta COLUPF
