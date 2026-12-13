@@ -915,9 +915,9 @@ BallPosLoop:
 OrbBodyShift:
         dc.b 0,3,2,2
 OrbTolX:
-        dc.b 0,6,10,0
+        dc.b 0,8,12,0
 OrbTolY:
-        dc.b 0,10,14,0
+        dc.b 0,12,16,0
 ; XV: reuse 20 bytes of dead legacy radius / PF-halo tables.
 ; $A0 is no longer a logical radius: outside visible time it is the level
 ; of an already-rendered aura (zero for no aura). No new RIOT allocation.
