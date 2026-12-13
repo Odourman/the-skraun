@@ -392,7 +392,7 @@ OrbXPlaced:
         lda Level
         cmp #3
         bcs SelectOrbZero
-        lda #$0D    ; FD0D + pairs 57..60 selects the eight orb scanlines
+        lda #$0D    ; FD0D + pairs 45..48 selects the eight orb scanlines
         sta OrbRowPtr
         lda #$FD
         sta OrbRowPtr+1
@@ -817,9 +817,9 @@ OrbCandidate:
         lda Level
         cmp #3
         bcs OrbDone       ; on L3 orb remains if it was already present
-        ; Match the displayed P0 body to BL's 2 x 8 pixels. P0 draws
-        ; left of the gameplay X anchor; the ball's visual Y is 59
-        ; in the player's coordinate system (physical rows 86–93).
+        ; Match the displayed P0 body to BL's 4 x 8 pixels. P0 draws
+        ; left of the gameplay X anchor; the ball's visual Y is 83
+        ; in the player's coordinate system (physical rows 110–117).
         tax
         lda PlayerX
         sec
@@ -835,7 +835,7 @@ OrbAbsX:
         bcs OrbDone
         lda PlayerY
         sec
-        sbc #59
+        sbc #83
         bcs OrbAbsY
         eor #$FF
         clc
@@ -1214,24 +1214,24 @@ WorldPFIndex:
         ds 2,41
         ds 2,42
         ds 2,43
-        ds 2,44
+        dc.b $A2,44
         ds 2,45
         ds 2,46
         ds 2,47
         ds 2,48
-        ds 2,49
+        dc.b $A7,49
         ds 2,50
         ds 2,51
         ds 2,52
         ds 2,53
         ds 2,54
         ds 2,55
-        dc.b $A2,56
+        ds 2,56
         ds 2,57
         ds 2,58
         ds 2,59
         ds 2,60
-        dc.b $A7,61
+        ds 2,61
         ds 2,62
         ds 2,63
         ds 2,64
@@ -1388,7 +1388,7 @@ PlayPF1:
 
         ORG $FD00
 OrbScan:
-        ds 70,0
+        ds 58,0
         ds 4,2      ; compact eight physical lines around the orb collision center
         ds $FD70-*,0
 AuraL1:
