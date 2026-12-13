@@ -748,18 +748,18 @@ ArrowSubstep:
         lda ArrowX
         cmp #10
         bcs ArrowMinXOK
-        jmp ArrowDestroy
+        jmp XXXLeftEdge
 ArrowMinXOK:
         cmp #151
         bcc ArrowMaxXOK
 ArrowBoundaryDestroy:
-        jmp ArrowDestroy
+        jmp XXXRightEdge
 ArrowMaxXOK:
         lda ArrowY
         cmp #6  ; upper arena margin, within the M1 row table guard
-        bcc ArrowBoundaryDestroy
+        bcc XXXBoundaryYDestroy
         cmp #176
-        bcs ArrowBoundaryDestroy
+        bcs XXXBoundaryYDestroy
         ; Halo intercepts projectile even through solids; checked first.
         lda HaloRadius
         beq TestArrowBody
@@ -812,6 +812,7 @@ ArrowBodyAbsY:
         bcs TestArrowWalls
 AcceptArrowDamage:
         jsr ApplySwordDamage  ; shared level-down / lose-life / i-frames
+XXXBoundaryYDestroy:
         jmp ArrowDestroy
 TestArrowWalls:
         ; Two nonoverlapping vertical bands, with independent horizontal pairs.
@@ -975,13 +976,33 @@ HXLateTrampoline:
         ORG $F6C0
 ActorBankEnter:
         lda $FFF6
+        ; XXX: bank2-only gap after the actor bank switch. No live code moved.
+XXXLeftEdge:
+        cmp #3
+        bcc XXXEdgeDestroy
+        bit ArrowDX
+        bpl XXXEdgeContinue
+        jmp XXXVerticalEdge
         ORG $F6D3
 ActorBankReturn:
         rts
 
+        ; Preserve the old outward stop, except exact vertical aim.
+XXXRightEdge:
+        cmp #156
+        bcs XXXEdgeDestroy
+        bit ArrowDX
+        bmi XXXEdgeContinue
+        jmp XXXVerticalEdge
         ORG $F6E0
 SoundBankEnter:
         lda $FFF7
+XXXVerticalEdge:
+        lda ArrowMajor
+        bpl XXXEdgeDestroy
+        lda ArrowMinor
+        beq XXXEdgeContinue
+        bne XXXEdgeDestroy
         ORG $F6ED
 SoundBankReturn:
         rts
@@ -989,6 +1010,10 @@ SoundBankReturn:
         jmp XVIContact
 XVIContactReturn:
         lda $FFF6
+XXXEdgeContinue:
+        jmp ArrowMaxXOK
+XXXEdgeDestroy:
+        jmp ArrowDestroy
         ORG $F700
 ; GAMEPLAY-5 C: exact 48-byte RIOT per-level rectangle gate.
 ; With current sequential training P1 Y=96 most obstacles do not cross its

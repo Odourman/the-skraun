@@ -229,7 +229,7 @@ HaloPointerReady:
         lda ArrowDX
         beq NoMissilePosition
         lda ArrowX
-        jsr PositionMissile1
+        jsr XXXPositionMissile1
 NoMissilePosition:
         sta WSYNC
         sta HMOVE
@@ -1324,6 +1324,17 @@ StartWaitPress:
 AttackRadius:
         jmp AttackRadiusImpl
 
+; XXX: logical X3/4 are valid, but unmodified width4 wraps at left.
+; Render only a 2-clock fragment at x0..1. No logical position or collision
+; change. All other X use the original RESM1/HMM1 positioning instructions.
+XXXPositionMissile1:
+        cmp #5
+        bcs XXXPositionNormal
+        lda #$10
+        sta NUSIZ1
+        lda #5
+XXXPositionNormal:
+        jmp PositionMissile1
         ORG $FA00
 PlayPF1:
         dc.b $00,$00,$00,$00,$00,$00,$00,$18,$18,$18,$18,$18,$18,$18,$3C,$3C
