@@ -678,9 +678,9 @@ HaloBLWidths:
 ; Full-body collision expanded rectangles. 3 levels, four solids, 4 bytes each.
 ; Mirrored copies are frozen original F01Diag_L1/L2/L3 values.
 StageOrbX:
-        dc.b 0,22,22,22,22,22,22,22,22
+        dc.b 0,22,58,22,22,22,22,22,22
 StageOrbRightX:
-        dc.b 0,138,138,138,138,138,138,138,138
+        dc.b 0,138,85,138,138,138,138,138,138
 
 MirrorRects:
         dc.b 9,32,21,52,129,152,21,52,21,48,133,156,113,140,133,156
