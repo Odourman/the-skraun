@@ -1023,18 +1023,12 @@ RectRAMLo:
         ORG $F654
 EdgeBottomMask:
         dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38
-; AttackState bits 2-6 count the full attack interval in four-frame units.
-; HaloFrames remains the exact active window used by rendering and hit logic.
-AttackCooldownTick:
-        lda AttackState
-        and #$7C
-        beq CooldownTickDone
-        lda AttackState
-        sec
-        sbc #4
-        sta AttackState
-CooldownTickDone:
-        rts
+        ; XXIX: bottom-first neutral Ranger, 16 rows plus 14 blank guard rows.
+        ; EdgeArtBottom offsets by RRelease=0,2,...,14. PairSecond reads
+        ; up to 16 rows. The last legal byte is $F671 (same page).
+        ; Reuse the unreachable legacy AttackCooldownTick routine only;
+        ; preserve the live AttackRadiusImpl address and all kernel timing.
+        ds 14,0
 AttackRadiusImpl:
         ; Orb may have grown Skraun after the rendered image. Do not hit
         ; with the new radius until that geometry is actually displayed.
