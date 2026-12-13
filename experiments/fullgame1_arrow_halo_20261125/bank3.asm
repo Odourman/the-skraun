@@ -147,8 +147,8 @@ ClrTIA:
         sta COLUPF
         lda #$00
         sta COLUBK
-        lda #$11
-        sta CTRLPF      ; original 4 mirrored obstacles; 2x BL orb
+        lda #$21
+        sta CTRLPF      ; original 4 mirrored obstacles; 4-clock BL orb
         lda #$0A
         sta COLUP1      ; light-blue diagnostic knight byte, NOT final palette
         lda #$20
@@ -157,7 +157,7 @@ ClrTIA:
         sta OrbMask
         lda #125
         jsr PositionP1
-        lda #96
+        lda #95
         jsr PositionBall
         sta WSYNC
         sta HMOVE
@@ -301,6 +301,9 @@ Visible:
         sta ENABL
         jmp PairNextP0
 PairColorLine:
+        lda #0
+        sta ENABL
+        sta PF1
         cpy #$A7
         bne PairColorRestore
         lda $96
@@ -310,9 +313,6 @@ PairColorRestore:
         lda RasterWorldColors,y
 PairColorWrite:
         sta COLUPF
-        lda #0
-        sta PF1
-        sta ENABL
 PairNextP0:
         txa
         sec
@@ -529,7 +529,7 @@ SetBallWidth:
         ; never depend on the player level or halo phase.
         lda Stage
         and #1
-        ora #$10
+        ora #$20
         sta CTRLPF
         ldx Stage
         lda RasterWorldColors,x
@@ -785,7 +785,7 @@ RestoreOrbIfVisible:
         bcc OrbRestoreSkip
         lda OrbX
         clc
-        adc #3               ; convert gameplay center to this RESPBL loop's input
+        adc #2               ; 4-clock BL, center preserved by -1 clock
         jsr PositionBall
         sta WSYNC
         sta HMOVE
@@ -915,9 +915,9 @@ BallPosLoop:
 OrbBodyShift:
         dc.b 0,3,2,2
 OrbTolX:
-        dc.b 0,6,10,0
+        dc.b 0,8,12,0
 OrbTolY:
-        dc.b 0,10,14,0
+        dc.b 0,12,16,0
 ; XV: reuse 20 bytes of dead legacy radius / PF-halo tables.
 ; $A0 is no longer a logical radius: outside visible time it is the level
 ; of an already-rendered aura (zero for no aura). No new RIOT allocation.
@@ -1526,7 +1526,7 @@ HudAdvance:
         sta PF2
         lda Stage
         and #1
-        ora #$10
+        ora #$20
         sta CTRLPF
         rts
 

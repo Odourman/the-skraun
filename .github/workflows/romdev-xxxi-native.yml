@@ -1,0 +1,100 @@
+name: XXXI-ABG orb native qualification
+on:
+  push:
+    branches: [experiment/romdev-xxxi-orb-20261213]
+    paths: [.github/workflows/romdev-xxxi-native.yml]
+permissions:
+  contents: read
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15923141516
+          repository: Odourman/The-Cabin-Atari2600
+          run-id: 47496574273
+          github-token: ${{ github.token }}
+          path: shared-toolchain
+          merge-multiple: true
+      - name: Restore exact approved V1 and qualify X11
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0 libpng16-16 libgl1 ffmpeg
+          mkdir -p kit-root host-compat
+          echo 'ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz' | sha256sum -c
+          tar -xzf shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz -C kit-root
+          cat >host-compat/magick <<'SH'
+          #!/bin/sh
+          if test "$1" = import; then shift; exec /usr/bin/import "$@"; fi
+          exec /usr/bin/convert "$@"
+          SH
+          chmod +x host-compat/magick
+          export PATH="$PWD/host-compat:$PWD/kit-root/kit/bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/kit-root/kit/lib"
+          bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results | tee smoke-complete.log
+          grep -q '^SMOKE_PASS' smoke-complete.log
+          echo "$PWD/kit-root/kit/bin" >>"$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$PWD/kit-root/kit/lib" >>"$GITHUB_ENV"
+      - name: Reproduce XXX-A, isolated A/BG and combined ABG twice
+        run: |
+          set -euxo pipefail
+          src=experiments/fullgame1_arrow_halo_20261125
+          mkdir -p baseline evidence
+          git archive 5452cb3ea77587abcf7fc50e8dfbceb9865bc4c6 "$src" | tar -x -C baseline
+          python3 "baseline/$src/build.py" | tee evidence/baseline-build.log
+          mkdir -p isolated-A isolated-BG
+          git archive e4c86c3b9400d5864664db1a072ac070e9e5b656 "$src" | tar -x -C isolated-A
+          git archive bfd75626f1475a146567a01850d93e8ca4c4bfb0 "$src" | tar -x -C isolated-BG
+          python3 "isolated-A/$src/build.py" | tee evidence/isolated-A-build.log
+          python3 "isolated-BG/$src/build.py" | tee evidence/isolated-BG-build.log
+          cp isolated-A/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin evidence/isolated-A.bin
+          cp isolated-BG/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin evidence/isolated-BG.bin
+          echo 'b7ba5bb61a93988cccf4dba7f27713139b6e694a5b9f599ea7c90ade75ef3137  evidence/isolated-A.bin' | sha256sum -c
+          echo '7910b2785b577594136986d8a49a43762fa09621af43b191af3f9cb9ddb0fab5  evidence/isolated-BG.bin' | sha256sum -c
+          python3 "$src/build.py" | tee evidence/repair-build1.log
+          cp build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin evidence/first.bin
+          python3 "$src/build.py" | tee evidence/repair-build2.log
+          cmp evidence/first.bin build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
+          echo 'a075d247ef64d4f17c9a7795d6cdc4f7544f65112db1d5941c24d212a0f33da3  baseline/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin' | sha256sum -c
+          echo '223f96beaf6db6135006d592fa5e0f4bbd4198f946b269fdae83abc2105529b6  evidence/first.bin' | sha256sum -c
+      - name: Exact scoped projectile binary delta
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          a=Path('baseline/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin').read_bytes()
+          b=Path('evidence/first.bin').read_bytes()
+          assert len(a)==len(b)==16384
+          assert a[:8192]==b[:8192]
+          assert a[0x3664:0x3672]==b[0x3664:0x3672]==bytes(14)
+          print('orb-only source delta, XXIX bottom guard intact; XXX projectile code unchanged')
+          PY
+      - name: Stock Stella and Gopher
+        run: |
+          set -euo pipefail
+          d="$PWD/native-stella"
+          mkdir -p "$d/config/stella"
+          cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
+          printf 'trapWrite $00\nexec %s/docs/romdev_final/ci/stage2_L3.script\nprint _scanEnd\nsaveSes %s/session.txt\n' "$PWD" "$d" >"$d/commands"
+          result=0
+          timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$d/config" SKRAUN_COMMANDS="$d/commands" LD_PRELOAD="$d/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 evidence/first.bin >"$d/stella.log" 2>&1 || result=$?
+          test "$result" -eq 0 || test "$result" -eq 124
+          python3 docs/romdev_final/ci/xiii_native_check.py "$d" build/arrow_halo_romdev4/bank3.lst evidence/first.bin
+          export XDG_CONFIG_HOME="$PWD/gopher-config"
+          gopher2600 regress add -frames 1800 -tv NTSC -mapping F6 evidence/first.bin
+          gopher2600 regress run | tee evidence/gopher.log
+          grep -q '1 success, 0 fail' evidence/gopher.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: skraun-xxxi-abg-native
+          path: |
+            smoke-results
+            smoke-complete.log
+            evidence
+            native-stella
+            build/arrow_halo_romdev4
