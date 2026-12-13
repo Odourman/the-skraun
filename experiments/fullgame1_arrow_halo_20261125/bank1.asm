@@ -276,10 +276,10 @@ PrepareHaloColor:
 XVIIUnconnectedGold:
         lda $9E
         and #2
-        ora #$2A
+        ora #$1A
         bne WritePlayerColor
 XVIIConnectedGold:
-        lda #$2E
+        lda #$1E
         bne WritePlayerColor
 PlayerSilver:
         lda #$0E
