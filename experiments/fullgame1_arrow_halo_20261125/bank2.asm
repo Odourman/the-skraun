@@ -959,7 +959,7 @@ GameBankReset:
         ORG $F6A6
 FastBudget:
         bit $0285
-        bmi FastBudgetDone
+        bmi HXLateTrampoline
         lda $0284
         cmp #14
         bcc FastBudgetDone
@@ -970,6 +970,8 @@ FastBudgetRearm:
         jmp H9RearmSound
 FastBudgetDone:
         rts
+HXLateTrampoline:
+        jmp HXLateReturn
         ORG $F6C0
 ActorBankEnter:
         lda $FFF6
@@ -1059,6 +1061,22 @@ XXVRestart:
         jsr InitializeGame
         lda #0
         sta AttackState
+        jmp GameBankReturn
+        ORG $F762
+; FastBudget already observed the timeout; the later sound BIT would
+; necessarily defer (no intervening timer access). Retain color writes.
+HXLateReturn:
+        pla
+        pla
+        ldx Stage
+        txa
+        and #1
+        ora #$10
+        sta CTRLPF
+        lda WorldPFColors,x
+        sta COLUPF
+        lda WorldBGColors,x
+        sta COLUBK
         jmp GameBankReturn
         ORG $F780
 GameOverImpl:

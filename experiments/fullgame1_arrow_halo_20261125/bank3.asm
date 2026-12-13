@@ -386,13 +386,12 @@ VisibleDone:
         jsr UpdateAttack
         jsr GameBankEnter ; F8 gameplay tick in overscan ONLY
 OrbXPlaced:
+        lda OrbMask
+        bit FrameCount
+        beq SelectOrbZero
         lda Level
         cmp #3
-        bcs SelectOrbZero     ; retain OrbMask for later downlevel, hide it visually on L3
-        lda OrbMask
-        beq SelectOrbZero
-        bit FrameCount        ; OrbMask is $02 here: preserve the same 2-on/2-off blink
-        beq SelectOrbZero
+        bcs SelectOrbZero
         lda #$0D    ; FD0D + pairs 57..60 selects the eight orb scanlines
         sta OrbRowPtr
         lda #$FD
@@ -418,6 +417,7 @@ OverScanWait:
         sta WSYNC
 OverScanStartFrame:
         jmp Frame
+        ORG $F200
 
 ; 8 directions; two of each three diagonal frame updates, like P01.
 DetectDiagonal:
