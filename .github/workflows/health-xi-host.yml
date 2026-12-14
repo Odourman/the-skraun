@@ -1,0 +1,41 @@
+name: HEALTH XI host qualification
+on:
+  push:
+    branches: [health/xi-xxxv-c-build-safety-20261214]
+    paths: [.github/workflows/health-xi-host.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15923141516
+          repository: Odourman/The-Cabin-Atari2600
+          run-id: 47496574273
+          github-token: ${{ github.token }}
+          path: shared-toolchain
+          merge-multiple: true
+      - name: Qualify approved toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0 libpng16-16 libgl1
+          mkdir kit-root
+          echo 'ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz' | sha256sum -c
+          tar -xzf shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz -C kit-root
+          bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results 2>&1 | tee smoke-complete.log
+          grep -qx SMOKE_PASS smoke-complete.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-xi-host-qualification
+          path: |
+            smoke-results
+            smoke-complete.log
