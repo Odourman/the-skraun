@@ -13,6 +13,8 @@ ALIAS = 'THE_SKRAUN_FULLGAME1_F6_NTSC.bin'
 EXPECTED = '533204f6090ecdf2d55092564e9fd737e6a9d7dbb3809ce9dd74e722704f3509'
 MARKER = BUILD / 'skraun-current-build.json'
 GENERATED = [OUT / NAME, COMPAT / ALIAS, OUT / 'SHA256SUMS.txt', OUT / 'BANK_USAGE.json']
+GENERATED += [OUT / f'bank{n}.{ext}' for n in range(4) for ext in ('bin', 'lst', 'sym')]
+GENERATED += [OUT / f'DASM{n}.log' for n in range(4)]
 
 def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
