@@ -1,6 +1,7 @@
 from pathlib import Path
-import numpy as np, collections, json
-base=Path(__file__).parent/'independent/output'
+import numpy as np, collections, json, sys
+if len(sys.argv) != 2: raise SystemExit('usage: recheck_f0.py PATH_TO_EXTRACTED_ARCHIVE/output')
+base=Path(sys.argv[1])
 paths=list((base/'witness').glob('*/*.bus'))+list((base/'overlap').glob('*/*.bus'))+list((base/'natural').glob('*/bus.bin'))
 summary=collections.Counter(); examples=[]
 for p in paths:
