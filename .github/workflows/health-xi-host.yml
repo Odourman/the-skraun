@@ -30,6 +30,10 @@ jobs:
           mkdir kit-root
           echo 'ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz' | sha256sum -c
           tar -xzf shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz -C kit-root
+          mkdir host-compat
+          printf '#!/bin/sh\nif [ "$1" = import ]; then shift; exec /usr/bin/import "$@"; fi\nexec /usr/bin/convert "$@"\n' > host-compat/magick
+          chmod +x host-compat/magick
+          export PATH="$PWD/host-compat:$PATH"
           bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results 2>&1 | tee smoke-complete.log
           grep -qx SMOKE_PASS smoke-complete.log
       - uses: actions/upload-artifact@v4
