@@ -28,6 +28,10 @@ with tempfile.TemporaryDirectory(prefix='repair-tests-',dir=base) as td:
     results.append('two clean native builds in separate trees: identical to reference')
     old=good(); assert run(token(),True).returncode!=0
     results.append('wrong invocation rejected')
+    old=good(); p=subprocess.run(['python3',str(script)],env=env,capture_output=True,text=True)
+    assert p.returncode!=0 and not marker.exists() and not a.exists() and not b.exists()
+    results.append('missing invocation invalidates prior publication')
+    old=good()
     oldsum=sums.read_text(); sums.write_text('old manifest\n'); assert run(old,True).returncode!=0; sums.write_text(oldsum)
     orig=b.read_bytes(); b.write_bytes(orig[:-1]); assert run(old,True).returncode!=0; b.write_bytes(orig)
     results.append('altered SHA manifest and shortened alias rejected')
