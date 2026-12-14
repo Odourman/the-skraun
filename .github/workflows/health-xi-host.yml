@@ -2,7 +2,6 @@ name: HEALTH XI host qualification
 on:
   push:
     branches: [health/xi-xxxv-c-build-safety-20261214]
-    paths: [.github/workflows/health-xi-host.yml]
   workflow_dispatch:
 permissions:
   contents: read
