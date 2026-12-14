@@ -35,6 +35,11 @@ with tempfile.TemporaryDirectory(prefix='repair-tests-',dir=base) as td:
     oldsum=sums.read_text(); sums.write_text('old manifest\n'); assert run(old,True).returncode!=0; sums.write_text(oldsum)
     orig=b.read_bytes(); b.write_bytes(orig[:-1]); assert run(old,True).returncode!=0; b.write_bytes(orig)
     results.append('altered SHA manifest and shortened alias rejected')
+    old=good(); next_id=token(); old_marker=marker.read_bytes(); b.unlink()
+    assert run(old,True).returncode!=0
+    marker.write_bytes(old_marker)
+    assert run(next_id,True).returncode!=0
+    results.append('partial publication and reintroduced prior marker rejected')
     old=good(); original=(game/'bank0.asm').read_bytes(); (game/'bank0.asm').write_text('invalid opcode abc\n')
     assert run(token()).returncode!=0
     assert not marker.exists() and not a.exists() and not b.exists() and not sums.exists()
