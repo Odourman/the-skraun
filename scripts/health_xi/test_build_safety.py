@@ -43,6 +43,9 @@ with tempfile.TemporaryDirectory(prefix='repair-tests-',dir=base) as td:
     old=good(); original=(game/'bank0.asm').read_bytes(); (game/'bank0.asm').write_text('invalid opcode abc\n')
     assert run(token()).returncode!=0
     assert not marker.exists() and not a.exists() and not b.exists() and not sums.exists()
+    assert not list((build/'arrow_halo_romdev4').glob('bank*.bin'))
+    assert not list((build/'arrow_halo_romdev4').glob('bank*.lst'))
+    assert not list((build/'arrow_halo_romdev4').glob('DASM*.log'))
     assert run(old,True).returncode!=0
     (game/'bank0.asm').write_bytes(original)
     results.append('success then assembler error: both ROMs, manifest, marker invalid; old check fails')
