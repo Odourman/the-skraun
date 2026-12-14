@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Frame probe of the physical 16KiB F6 ROM (not full-game validation).
 set -euo pipefail
+: "${SKRAUN_BUILD_ID:?SKRAUN_BUILD_ID must identify the current build}"
+python3 experiments/fullgame1_arrow_halo_20261125/build.py --check --invocation "$SKRAUN_BUILD_ID"
 export SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
 export DISPLAY=:174
 out="$PWD/build/fullgame1/stella_boot"
