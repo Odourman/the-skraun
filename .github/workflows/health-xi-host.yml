@@ -41,6 +41,28 @@ jobs:
           set -euxo pipefail
           export PATH="$PWD/kit-root/kit/bin:$PATH"
           python3 scripts/health_xi/test_build_safety.py | tee build-safety.log
+      - name: Stock Stella and Gopher on frozen game
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export PATH="$PWD/kit-root/kit/bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/kit-root/kit/lib"
+          export SKRAUN_BUILD_ID=$(cat /proc/sys/kernel/random/uuid)
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py --invocation "$SKRAUN_BUILD_ID"
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py --check --invocation "$SKRAUN_BUILD_ID"
+          rom="$PWD/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin"
+          d="$PWD/native-stella"
+          mkdir -p "$d/config/stella"
+          cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
+          printf 'trapWrite $00\\nexec %s/docs/romdev_final/ci/stage2_L3.script\\nprint _scanEnd\\nsaveSes %s/session.txt\\n' "$PWD" "$d" > "$d/commands"
+          result=0
+          timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$d/config" SKRAUN_COMMANDS="$d/commands" LD_PRELOAD="$d/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 "$rom" >"$d/stella.log" 2>&1 || result=$?
+          test "$result" -eq 0 || test "$result" -eq 124
+          python3 docs/romdev_final/ci/xiii_native_check.py "$d" build/arrow_halo_romdev4/bank3.lst "$rom"
+          export XDG_CONFIG_HOME="$PWD/gopher-config"
+          gopher2600 regress add -frames 1800 -tv NTSC -mapping F6 "$rom"
+          gopher2600 regress run | tee gopher.log
+          grep -q '1 success, 0 fail' gopher.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -49,3 +71,6 @@ jobs:
             smoke-results
             smoke-complete.log
             build-safety.log
+            native-stella
+            gopher.log
+            build/arrow_halo_romdev4
