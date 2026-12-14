@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # GAMEPLAY-5 final-candidate genuine Stella runtime evidence: joystick and FIRE only, no RAM/PC writes.
 set -euo pipefail
+: "${SKRAUN_BUILD_ID:?SKRAUN_BUILD_ID must identify the current build}"
+python3 experiments/fullgame1_arrow_halo_20261125/build.py --check --invocation "$SKRAUN_BUILD_ID"
 export SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
 mkdir -p build/fullgame1/regression/scenes "$HOME/.config/stella"
 i=0
