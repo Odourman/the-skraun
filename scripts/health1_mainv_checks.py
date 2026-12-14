@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Corrected HEALTH-1 ownership gate: SOURCE_ONLY, no beam/gameplay proof."""
 from pathlib import Path
-import hashlib,re,json
+import hashlib,re,json,os,subprocess
+subprocess.run(["python3", str(Path(__file__).resolve().parents[1] / "experiments/fullgame1_arrow_halo_20261125/build.py"), "--check", "--invocation", os.environ["SKRAUN_BUILD_ID"]], check=True)
 R=Path(__file__).resolve().parents[1]
 P=R/"experiments/fullgame1_arrow_halo_20261125"
 a=[(P/f"bank{i}.asm").read_text() for i in range(4)]
