@@ -1,14 +1,14 @@
 # THE SKRAUN | 00 - LÄS FÖRST
 
-**Kontrollpunkt 2026-12-14, MAIN IX.** Denna uppsättning ersätter Project Sources 00–04 daterade 2026-11-21 som aktuell navigator. De äldre dokumenten och N6/N7-resultaten är historiska; de styr inte nuvarande implementationsscope.
+**Kontrollpunkt 2026-12-14, MAIN IX, efter återkallad XXXVI.** Denna uppsättning ersätter Project Sources 00–04 daterade 2026-11-21 som aktuell navigator. De äldre dokumenten och N6/N7-resultaten är historiska; de styr inte nuvarande implementationsscope.
 
 ## Börja här
 
 - Live GitHub: https://github.com/Odourman/the-skraun
-- Aktuell uttryckligt auktoriserad arbetsorder: https://github.com/Odourman/the-skraun/issues/156 (ROM DEVELOPMENT XXXVI, begränsad fiendesvårighet).
+- Användaren har avbrutit XXXVI; arbetsorder #156 är stängd och återkallad: https://github.com/Odourman/the-skraun/issues/156. Ingen aktiv implementationsorder.
 - Skyddad spel- och releasekandidat: XXXV-C, NTSC F6, 16 384 byte. Exakt commit `ac110a92a4784fd055cb3eda517a6ce559695e5b`; SHA-256 `533204f6090ecdf2d55092564e9fd737e6a9d7dbb3809ce9dd74e722704f3509`.
 - Oberoende slutverifiering: FINAL_VERIFICATION_PASS_WITH_LIMITATIONS, accepterad av MAIN IX: https://github.com/Odourman/the-skraun/issues/155#issuecomment-7680522516. Detta gäller endast XXXV-C. Fysisk NTSC-hårdvara inte testad; ingen release eller merge.
-- XXXVI är beställd men ingen leverans var publicerad i #156 vid kontrollpunkten. Kontrollera live innan du rapporterar aktuell status. #156 är enda nya implementationsmandatet; ingen senare fas startar automatiskt.
+- Behåll XXXV-C oförändrad. Ingen ytterligare svårighetsjustering eller verifieringskampanj. Nästa rekommenderade steg är praktiskt speltest på NTSC-hårdvara och separat releasebeslut. Kontrollera live före statuspåståenden.
 
 ## Auktoritet
 
