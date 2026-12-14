@@ -36,6 +36,12 @@ jobs:
           export PATH="$PWD/host-compat:$PATH"
           bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results 2>&1 | tee smoke-complete.log
           grep -qx SMOKE_PASS smoke-complete.log
+      - name: Test build safety in the qualified host
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export PATH="$PWD/kit-root/kit/bin:$PATH"
+          python3 scripts/health_xi/test_build_safety.py | tee build-safety.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,3 +49,4 @@ jobs:
           path: |
             smoke-results
             smoke-complete.log
+            build-safety.log
