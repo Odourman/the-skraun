@@ -1,6 +1,6 @@
 # THE SKRAUN | 01 - SPELCANON OCH GRAFIK
 
-**Snapshot 2026-12-14.** Bindande senare användarbeslut och den skyddade XXXV-C skiljs från planerade XXXVI-värden. Ursprungliga beslut 01–60 och visuell riktning gäller där de inte ersatts. Kontrollera exakt implementation i fryst källa; inte alla designmål är uttömmande verifierade.
+**Snapshot 2026-12-14.** Bindande senare användarbeslut och den skyddade XXXV-C styr. XXXVI är avbruten. Ursprungliga beslut 01–60 och visuell riktning gäller där de inte ersatts. Kontrollera exakt implementation i fryst källa; inte alla designmål är uttömmande verifierade.
 
 ## Spel och progression
 
@@ -23,13 +23,6 @@
 - Ranger är världskamouflerad, söker skottlinje, kan retirera och återkomma, en pil i luften; riktning låses vid avfyrning. Bevara pilens hastighet, kollisionslogik, skott-/escape-/återkomstregler och ljud. P1 visar fiender med multiplexering, M1 pil, BL orb; inga nya objektkrav.
 - Ljud: bevara fryst tvåkanalsprioritering, djupt haloljud, svärds-/skott-/skade-/Game Over-feedback, inga nya musik- eller effektprojekt.
 
-## Ny auktoriserad svårighetsprövning XXXVI (INTE redan implementerad)
+## Svårighetsgrad: behåll XXXV-C
 
-| Parameter | Verifierad XXXV-C | Beställd XXXVI |
-|---|---:|---:|
-| Riddarens varning | 14 uppdateringstick | 8 |
-| Svärdets attackfönster | 11 | 11 |
-| Rangerns siktning | 30 uppdateringstick | 16 |
-| Riddarens fria rörelsefrekvens | 6/8 möjliga tick | 7/8 |
-
-−42,86% varning, −46,67% siktning, +16,67% fri rörelsekadens; inte garanti för faktiskt uppmätt hastighet eller svårighetsgrad. Bevara nominell attackstartförskjutning genom anpassad befintlig tröskeltabell. Oförändrad tålighet, skada, magi, pilhastighet, steglängd, svärdsattack, återhämtning, AI i övrigt och renderer. Endast #156 gäller för implementation; jämför med XXXV-C och leverera bevis innan nytt MAIN-beslut.
+Användaren avbröt XXXVI (#156). Behåll riddarvarning 14 uppdateringstick, svärdets attackfönster 11, Ranger-siktning 30, fri riddarkadens 6/8 och befintlig attackförskjutning. Inga förändringar av tålighet, skada, magi, pilhastighet eller AI. De föreslagna 8/16/7-av-8-värdena är historiska förslag, inte canon eller mandat.
