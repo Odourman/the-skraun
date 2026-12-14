@@ -1,14 +1,16 @@
 from pathlib import Path
-import collections,csv,re
-root=Path(__file__).parent
-banks=[(root/f'source/bank{i}.asm').read_text().splitlines() for i in range(4)]
+import collections,csv,re,sys
+if len(sys.argv) != 3: raise SystemExit('usage: make_ram_map.py PATH_TO_ASM_DIRECTORY OUTPUT_CSV')
+root=Path(sys.argv[1])
+out=Path(sys.argv[2])
+banks=[(root/f'bank{i}.asm').read_text().splitlines() for i in range(4)]
 equate=re.compile(r'^\s*([A-Za-z_][\w]*)\s*=\s*\$([0-9A-Fa-f]{2})\b')
 syms=collections.defaultdict(list)
 for i,lines in enumerate(banks):
  for n,l in enumerate(lines,1):
   m=equate.match(l.split(';')[0])
   if m and 0x80<=int(m[2],16)<=0xff: syms[(i,m[1])].append((int(m[2],16),n))
-with (root/'ram_symbol_inventory.csv').open('w',newline='') as f:
+with out.open('w',newline='') as f:
  w=csv.writer(f); w.writerow(['address','bank','symbol','definition_lines','textual_reads','textual_writes','other_references'])
  for (i,s),defs in sorted(syms.items(),key=lambda x:(x[1][0][0],x[0])):
   reads=[]; writes=[]; other=[]
