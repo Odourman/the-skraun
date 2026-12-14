@@ -12,7 +12,7 @@
 - Orbens färg och sidoplacering #146: https://github.com/Odourman/the-skraun/issues/146#issuecomment-7675900479
 - Ljusgul halo och video stress #148: https://github.com/Odourman/the-skraun/issues/148#issuecomment-7676314572 och https://github.com/Odourman/the-skraun/issues/148#issuecomment-7677417142
 - Orbgeometri research #150: https://github.com/Odourman/the-skraun/issues/150#issuecomment-7677955075 ; X30/126 Y83 auktoriserad #151 och negativ timinggranskning https://github.com/Odourman/the-skraun/issues/151#issuecomment-7678649465
-- Aktuell arbetsorder #156: https://github.com/Odourman/the-skraun/issues/156
+- Återkallad/stängd historisk arbetsorder #156: https://github.com/Odourman/the-skraun/issues/156
 
 ## XXXV-C och oberoende verifiering
 
@@ -28,5 +28,5 @@
 ## Verktyg, roller och historik
 
 - Gemensam toolchain https://drive.google.com/drive/folders/1Kk5e-WePyS9Abz8On0nRBGpcWVuBvh4F ; X11-helper https://drive.google.com/file/d/1gRmPef2MdPmMY-9YrJYJRSOFPG-vaeNC/view . Kontrollera aktuell godkänd version. V1 i den oberoende revisionen: ZIP SHA-256 `b33c322b4671e0b8343373d859f60b34105e1941a2d64c29c8a41dd44e36794b`. Observer SHA-256 `82a500026eb13e0c8e5df989b7aaf4b3d252a9b0ccb1bb4b587aa597488d9f9c`, separat kvalificering, inte stock Stella.
-- MAIN IX beslutar och granskar. ROM DEVELOPMENT XXXVI implementerar bara #156 och stoppar. RESEARCH rådgivande, GRAPHICS endast beställd konst, VERIFICATION separat order och egna tester.
+- MAIN IX beslutar och granskar. Ingen aktiv ROM DEVELOPMENT-order; XXXVI är avbruten och ska inte startas eller fortsätta. RESEARCH rådgivande, GRAPHICS endast beställd konst, VERIFICATION separat order och egna tester.
 - Historisk MAIN III/N6/N7: https://github.com/Odourman/the-skraun/blob/main/docs/CURRENT_MAIN_STATE_2026-11-17.md ; #30, #31, #33 är tidigare teknikspår, inte öppna nya arbetsorder för nuvarande kandidat. Arkivets gamla tre-fiendekrav och 4 KiB-diagnostik får inte användas som aktuell canon.
