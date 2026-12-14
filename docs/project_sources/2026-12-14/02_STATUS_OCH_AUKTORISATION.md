@@ -11,7 +11,7 @@
 - Utvecklingsarkiv https://drive.google.com/drive/folders/1KxDe49z2Vtm1d06nRB0-N-V_HjrMe3jg
 - #153: XXXV-C reparerade 18/18 nya XXXIV-A timingfall, 30 cykler återvunna, 21–22 cyklers marginal; exakt 18 ändrade byte i bank2, orb/renderkod oförändrad. MAIN_REVIEWED, PARTIAL_PASS_WITH_LIMITATIONS.
 - #155: separat oberoende slutrevision, FINAL_VERIFICATION_PASS_WITH_LIMITATIONS. 228 000 nya native controllerbilder, 227 995 kompletta 262-radersbilder, 5 startup30 och 0 nya onormala kompletta bilder. 18 reparerade vittnen oberoende återkörda. 80 uppmätta färglivsfönster för $F0 utan överskrivning, min observerad SP $F6. Rapport och MAIN:s beslut: https://github.com/Odourman/the-skraun/issues/155#issuecomment-7680461399 och https://github.com/Odourman/the-skraun/issues/155#issuecomment-7680522516.
-- Kvar: två reproducerade syntetiska 263-radersfall vid otillåten tre-fiende-injektion; tvåplatskontroller 48/48 normala; universell onåbarhet ej bevisad. $F0 stackalias ej formellt eliminerad, ingen universell WCET. Fysisk NTSC-hårdvara och mänsklig acceptans återstår. Ingen release, merge, PAL eller ny hårdvarugaranti.
+- Kvar: två reproducerade syntetiska 263-radersfall vid otillåten tre-fiende-injektion; tvåplatskontroller 48/48 normala; universell onåbarhet ej bevisad. $F0 stackalias ej formellt eliminerad, ingen universell WCET. Användaren accepterar nuvarande spel; fysisk NTSC-hårdvara återstår. Ingen release, merge, PAL eller ny hårdvarugaranti.
 
 ## Skyddade äldre referenser
 
@@ -22,13 +22,8 @@
 
 XXXIII-A ROM https://drive.google.com/file/d/13XFnv6kI9BnvbEXPvEKVO7jWE4TdKD5F/view ; XXXIV-A ROM https://drive.google.com/file/d/17mNMW92oIk1vRe0YwOvdof0Rsof3ZTsG/view. Bevara båda och XXXV-C oförändrade.
 
-## Enda aktuella nya implementation: ROM DEVELOPMENT XXXVI
+## XXXVI AVBRUTEN — ingen aktiv implementation
 
-**AUTHORIZED, väntar leverans vid kontrollpunkten.** https://github.com/Odourman/the-skraun/issues/156 . Användaren valde kortare riddarvarning och Ranger-siktning samt snabbare riddare, utan högre tålighet eller andra speländringar. Ny separat experimentgren/draft PR exakt från XXXV-C. Föreslagen bank0-delta 12 byte, inte uppmätt leverans:
+Användaren valde att behålla nuvarande spelbalans och avstod från svårare riddare. Hela #156 (inklusive Ranger-siktning, kadens och attackförskjutning) är återkallad och stängd som not_planned: https://github.com/Odourman/the-skraun/issues/156. Ingen XXXVI-leverans eller motsvarande PR hittades vid livekontrollen. Inget ytterligare arbete enligt ordern; bevara eventuella tidigare bevis, ingen promotion. XXXV-C är oförändrad, föredragen verifierad slutkandidat.
 
-- `KnightReady`: #14→#8. `RangerStartAim`: #30→#16.
-- `IXAxisCadence`: [1,1,1,1,0,1,0,1] → [1,1,1,1,0,1,1,1], MAIN-vald kvarvarande paus index4. +16,67% fria stegtillfällen, inte garanti för faktisk hastighet.
-- `XXIStagger`: [8,8,8,9,9,10,10,11,11] → [2,2,2,3,3,4,4,5,5]; bibehåll nominell absolut startförskjutning. Faktisk ordning, avbrott och fysisk läsbarhet måste testas.
-- Inga ändrade hitboxar, styrka, skada, pilhastighet, spelljudsdesign, renderer, RAM, banor, scoring eller annan AI. Riskbaserade reproducerbara tester, gameplayjämförelse och fryst leverans till MAIN. Om kombinationen inte håller, rapportera diagnos/negativt resultat och STOP; ingen automatisk delpromotion.
-
-**Verifikationen av XXXV-C gäller inte XXXVI.** Den oberoende rollen är avslutad enligt #155. Ny oberoende kontroll, releasebeslut, main-merge av produktkod, PAL, mapperbyte och senare implementation kräver separat order. Publicering av denna dokumentuppdatering är ingen ROM-ändring.
+Nästa rekommenderade steg är ett praktiskt NTSC-hårdvarutest och separat användarbeslut om release. Ingen ny implementation, verifieringskampanj, produktmerge, PAL eller release auktoriseras här.
