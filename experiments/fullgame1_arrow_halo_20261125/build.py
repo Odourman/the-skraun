@@ -18,7 +18,7 @@ def digest(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 def token(value):
-    if str(uuid.UUID(value)) != value:
+    if not value or str(uuid.UUID(value)) != value:
         raise ValueError('invocation must be a canonical UUID')
     return value
 
@@ -94,7 +94,7 @@ def build(invocation):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
-    parser.add_argument('--invocation', required=True)
+    parser.add_argument('--invocation')
     args = parser.parse_args()
     BUILD.mkdir(parents=True, exist_ok=True)
     with (BUILD / '.skraun-build.lock').open('a') as lock:
