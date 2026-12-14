@@ -58,7 +58,7 @@ jobs:
           d="$PWD/native-stella"
           mkdir -p "$d/config/stella"
           cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
-          printf 'trapWrite $00\\nexec %s/docs/romdev_final/ci/stage2_L3.script\\nprint _scanEnd\\nsaveSes %s/session.txt\\n' "$PWD" "$d" > "$d/commands"
+          printf 'trapWrite $00\nexec %s/docs/romdev_final/ci/stage2_L3.script\nprint _scanEnd\nsaveSes %s/session.txt\n' "$PWD" "$d" > "$d/commands"
           result=0
           timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$d/config" SKRAUN_COMMANDS="$d/commands" LD_PRELOAD="$d/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 "$rom" >"$d/stella.log" 2>&1 || result=$?
           test "$result" -eq 0 || test "$result" -eq 124
