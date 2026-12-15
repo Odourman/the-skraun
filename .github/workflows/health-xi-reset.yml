@@ -53,7 +53,7 @@ jobs:
           echo '82a500026eb13e0c8e5df989b7aaf4b3d252a9b0ccb1bb4b587aa597488d9f9c  reset-evidence/observer-final.so' | sha256sum -c
           echo 'bfe66dd22c0e130168aaac52af04c47b97275c48b6eb4f06bca8a2eab7bf7ccb  scripts/health_xi/vendor/telemetry-reference.tar.gz' | sha256sum -c
           tar -xzf scripts/health_xi/vendor/telemetry-reference.tar.gz -C reset-evidence
-          for spec in '120 gameplay 0' '80 halo 0' '330 stage_pause 0' '80 halo_fire_held 1'; do
+          for spec in '204 gameplay_arrow 0' '80 halo 0' '330 stage_pause 0' '80 halo_fire_held 1' '204 death_search 0' '204 result_search 0'; do
             python3 scripts/health_xi/reset_fork.py $spec
           done | tee reset-results.log
       - uses: actions/upload-artifact@v4
