@@ -24,3 +24,13 @@ En egen aritmetisk modell av källans BCD-uppdatering och mättnadsgren jämför
 
 ## Täckning och begränsningar
 En maskinellt skapad RIOT-symbolinventering omfattar 195 banklokala symboldefinitioner på 88 olika fysiska adresser av 128. Den är endast textuell och missar bland annat indexerade, indirekta och numeriska referenser; den är inte en komplett livslängdskarta. Komplett kontrollflöde, fullständigt stack- och tvåplatsbevis, timing/beam, alla reset- och gameplaykombinationer, progression/softlocks, ljud/bild, ROM-utrymmesbudget, testorakel, fysisk konsol och releaseberedskap återstår. Inga nya gameplayfel eller generell felfrihet har bevisats.
+
+## Actions-resultat på verktygsgrenen
+
+Run [49405405156](https://github.com/Odourman/the-skraun/actions/runs/49405405156), exakt head `d3c0a7639b977fe75772844b30a883e4851e545b`, avslutades success. Samma jobb genomförde godkänt X11-bootstrap med bokstavligt SMOKE_PASS, negativa byggtesterna och riktad emulatorprovning. Stella-observationens check rapporterade 633 kompletta 262-radersbilder, paired_falls 632; testet är begränsat och inte generell timing- eller spelbarhetsverifikation. Gopher regress add/run för 1800 NTSC F6 frames jämförde mot en nygenererad referens; det är självjämförelse. Testet tog inte fram PCM eller lång gameplayvideo.
+
+GitHub-artifact 16813589088 är nedladdat och CRC-kontrollerat; SHA-256 `671dc8c234b2b65f03d313e40649dbf03c5433e8b078824dcebbca07f6f4709c`. Medföljande ROM har exakt fryst SHA `533204f6090ecdf2d55092564e9fd737e6a9d7dbb3809ce9dd74e722704f3509`. [Arkivkopia](https://drive.google.com/file/d/1i8zDlRHIrSi5ONMcxodk_yj3E8wAINSQ/view) är återläst och bytejämförd. Kvalificeringen gäller denna runner och detta jobb.
+
+Vektorer lästa ur originalets fyra 4K-banker: bank0 RESET/IRQ $FFE8/$FFE8, bank1 $FFE8/$FFE8, bank2 $F6A0/$F6A0, bank3 $F000/$F000. NMI-fälten är $FFFF. Detta är råa bytevärden, inte fullständig bekräftelse av återställningsvägar och bankswitching på hårdvara.
+
+Risk: konsumenten måste kontrollera både processens lyckade exit och färsk marker med rätt UUID; en läsare som ignorerar markern är inte skyddad. Samtidigt bygge kan starta efter fräschhetskontroll men före läsning: konsumtion och kontroll saknar gemensamt långlivat läslås. Flera äldre workflows använder tidigare CLI eller andra frysta SHA. Draften ska därför inte betraktas som färdig för merge.
