@@ -99,4 +99,5 @@ jobs:
             natural-replay/replay-report.json
             natural-replay/bus_*.bin
             natural-replay/clip.wav
+            natural-replay/consecutive_120.frames.gz
             build/arrow_halo_romdev4
