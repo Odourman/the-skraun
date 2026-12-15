@@ -1,0 +1,87 @@
+name: HEALTH XI host qualification
+on:
+  push:
+    branches: [health/xi-xxxv-c-build-safety-20261214]
+    paths:
+      - .github/workflows/health-xi-host.yml
+      - experiments/fullgame1_arrow_halo_20261125/build.py
+      - scripts/health_xi/test_build_safety.py
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15923141516
+          repository: Odourman/The-Cabin-Atari2600
+          run-id: 47496574273
+          github-token: ${{ github.token }}
+          path: shared-toolchain
+          merge-multiple: true
+      - name: Qualify approved toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0 libpng16-16 libgl1
+          mkdir kit-root
+          echo 'ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz' | sha256sum -c
+          tar -xzf shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz -C kit-root
+          mkdir host-compat
+          printf '#!/bin/sh\nif [ "$1" = import ]; then shift; exec /usr/bin/import "$@"; fi\nexec /usr/bin/convert "$@"\n' > host-compat/magick
+          chmod +x host-compat/magick
+          export PATH="$PWD/host-compat:$PATH"
+          bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results 2>&1 | tee smoke-complete.log
+          grep -qx SMOKE_PASS smoke-complete.log
+      - name: Test build safety in the qualified host
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export PATH="$PWD/kit-root/kit/bin:$PATH"
+          python3 scripts/health_xi/test_build_safety.py | tee build-safety.log
+      - name: Stock Stella and Gopher on frozen game
+        shell: bash
+        run: |
+          set -euxo pipefail
+          export PATH="$PWD/kit-root/kit/bin:$PATH"
+          export LD_LIBRARY_PATH="$PWD/kit-root/kit/lib"
+          export SKRAUN_BUILD_ID=$(cat /proc/sys/kernel/random/uuid)
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py --invocation "$SKRAUN_BUILD_ID"
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py --check --invocation "$SKRAUN_BUILD_ID"
+          rom="$PWD/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin"
+          d="$PWD/native-stella"
+          mkdir -p "$d/config/stella"
+          cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
+          printf 'trapWrite $00\nexec %s/docs/romdev_final/ci/stage2_L3.script\nprint _scanEnd\nsaveSes %s/session.txt\n' "$PWD" "$d" > "$d/commands"
+          result=0
+          timeout 15s env SDL_VIDEODRIVER=offscreen SDL_AUDIODRIVER=dummy XDG_CONFIG_HOME="$d/config" SKRAUN_COMMANDS="$d/commands" LD_PRELOAD="$d/input.so" stella -debug -logtoconsole 1 -dbg.logbreaks 1 -audio.enabled 0 -threads 0 -vsync 0 -video software -fullscreen 0 "$rom" >"$d/stella.log" 2>&1 || result=$?
+          test "$result" -eq 0 || test "$result" -eq 124
+          python3 docs/romdev_final/ci/xiii_native_check.py "$d" build/arrow_halo_romdev4/bank3.lst "$rom"
+          export XDG_CONFIG_HOME="$PWD/gopher-config"
+          gopher2600 regress add -frames 1800 -tv NTSC -mapping F6 "$rom"
+          gopher2600 regress run | tee gopher.log
+          grep -q '1 success, 0 fail' gopher.log
+      - name: Execute score bytes on NMOS 6502 emulator
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 -m pip install --user --break-system-packages py65==1.2.0
+          python3 scripts/health_xi/test_score_cpu.py | tee score-cpu.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-xi-host-qualification
+          path: |
+            smoke-results
+            smoke-complete.log
+            build-safety.log
+            native-stella
+            gopher.log
+            score-cpu.log
+            build/arrow_halo_romdev4

@@ -3,6 +3,8 @@
 # Real joystick-only Level3 scene. Each ten-frame tranche preserves the
 # typed Stella debugger output of every actual 'print _scanEnd' command.
 set -euo pipefail
+: "${SKRAUN_BUILD_ID:?SKRAUN_BUILD_ID must identify the current build}"
+python3 experiments/fullgame1_arrow_halo_20261125/build.py --check --invocation "$SKRAUN_BUILD_ID"
 export SDL_AUDIODRIVER=dummy SDL_VIDEODRIVER=x11 SDL_RENDER_DRIVER=software
 export DISPLAY=:241
 out="$PWD/build/arrow_halo_romdev4/NTSC_120_MEASURED"

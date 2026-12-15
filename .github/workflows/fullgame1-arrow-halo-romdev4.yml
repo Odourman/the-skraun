@@ -31,7 +31,10 @@ jobs:
           timeout 600 sudo apt-get install -y --no-install-recommends dasm stella xvfb xdotool scrot
       - name: Assemble actual 4 F6 banks, verify binary SHA
         run: |
-          python3 experiments/fullgame1_arrow_halo_20261125/build.py
+          SKRAUN_BUILD_ID=$(cat /proc/sys/kernel/random/uuid)
+          echo "SKRAUN_BUILD_ID=$SKRAUN_BUILD_ID" >> "$GITHUB_ENV"
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py --invocation "$SKRAUN_BUILD_ID"
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py --check --invocation "$SKRAUN_BUILD_ID"
           cd build/arrow_halo_romdev4
           sha256sum -c SHA256SUMS.txt
           test "$(stat -c %s THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin)" = "16384"

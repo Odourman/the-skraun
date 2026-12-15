@@ -47,9 +47,14 @@ jobs:
           mkdir -p baseline evidence
           git archive c3aae6eeca5cfe1eb3973fb56a8f330d99c956e9 "$src" | tar -x -C baseline
           python3 "baseline/$src/build.py" | tee evidence/baseline-build.log
-          python3 "$src/build.py" | tee evidence/repair-build1.log
+          export SKRAUN_BUILD_ID=$(cat /proc/sys/kernel/random/uuid)
+          python3 "$src/build.py" --invocation "$SKRAUN_BUILD_ID" | tee evidence/repair-build1.log
+          python3 "$src/build.py" --check --invocation "$SKRAUN_BUILD_ID"
           cp build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin evidence/first.bin
-          python3 "$src/build.py" | tee evidence/repair-build2.log
+          export SKRAUN_BUILD_ID=$(cat /proc/sys/kernel/random/uuid)
+          python3 "$src/build.py" --invocation "$SKRAUN_BUILD_ID" | tee evidence/repair-build2.log
+          python3 "$src/build.py" --check --invocation "$SKRAUN_BUILD_ID"
+          echo "SKRAUN_BUILD_ID=$SKRAUN_BUILD_ID" >> "$GITHUB_ENV"
           cmp evidence/first.bin build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin
           echo '8bbed9e4826c0779315939c5d7d176a6cecf29357e932789c2cb7d3fcd76dd55  baseline/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin' | sha256sum -c
           echo '533204f6090ecdf2d55092564e9fd737e6a9d7dbb3809ce9dd74e722704f3509  evidence/first.bin' | sha256sum -c
@@ -70,6 +75,7 @@ jobs:
       - name: Stock Stella and Gopher
         run: |
           set -euo pipefail
+          python3 experiments/fullgame1_arrow_halo_20261125/build.py --check --invocation "$SKRAUN_BUILD_ID"
           d="$PWD/native-stella"
           mkdir -p "$d/config/stella"
           cc -Wall -Wextra -shared -fPIC docs/romdev_final/ci/sdl_input.c -o "$d/input.so" -ldl
