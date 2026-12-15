@@ -67,6 +67,12 @@ jobs:
           gopher2600 regress add -frames 1800 -tv NTSC -mapping F6 "$rom"
           gopher2600 regress run | tee gopher.log
           grep -q '1 success, 0 fail' gopher.log
+      - name: Execute score bytes on NMOS 6502 emulator
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 -m pip install --user --break-system-packages py65==1.2.0
+          python3 scripts/health_xi/test_score_cpu.py | tee score-cpu.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -77,4 +83,5 @@ jobs:
             build-safety.log
             native-stella
             gopher.log
+            score-cpu.log
             build/arrow_halo_romdev4
