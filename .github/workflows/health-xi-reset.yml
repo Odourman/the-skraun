@@ -56,6 +56,12 @@ jobs:
           for spec in '204 gameplay_arrow 0' '80 halo 0' '330 stage_pause 0' '80 halo_fire_held 1' '204 death_search 0' '204 result_search 0'; do
             python3 scripts/health_xi/reset_fork.py $spec
           done | tee reset-results.log
+      - name: Execute bank2 RecordBest code
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 -m pip install --user --break-system-packages py65==1.2.0
+          python3 scripts/health_xi/test_best_cpu.py | tee best-cpu.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -63,5 +69,6 @@ jobs:
           path: |
             smoke-complete.log
             reset-results.log
+            best-cpu.log
             reset-evidence/*.json
             reset-evidence/probe.wav
