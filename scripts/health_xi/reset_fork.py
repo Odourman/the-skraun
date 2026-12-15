@@ -12,7 +12,7 @@ core.retro_health_scanlines.restype=C.c_uint;core.health_finish.argtypes=[C.c_ch
 for f in range(target+1):
  cmd=inputs[f];keys.clear();keys.update({k:1 for k in (0,3,4,5,6,7) if cmd&(1<<k)});q=tick()
  if q!=states[f*128:(f+1)*128] or core.retro_health_scanlines()!=struct.unpack_from('<H',scans,2*f)[0]:raise AssertionError(('checkpoint mismatch',label,f))
-pre=mem();trace=[];video=gzip.open(out/f'{label}_frames.gz','wb',compresslevel=2)
+pre=mem();trace=[]
 search_count=0
 if label in ('death_search','result_search'):
  natural=[]
@@ -22,14 +22,12 @@ if label in ('death_search','result_search'):
    break
  else:
   (out/f'{label}.json').write_text(json.dumps({'label':label,'disposition':'NOT_REACHED','passive_frames':12000,'natural_trace':natural})+'\n')
-  print(json.dumps({'label':label,'disposition':'NOT_REACHED','passive_frames':12000}));video.close();pcm.close();sys.exit(0)
+  print(json.dumps({'label':label,'disposition':'NOT_REACHED','passive_frames':12000}));pcm.close();sys.exit(0)
  (out/f'{label}_search.json').write_text(json.dumps(natural)+'\n')
 def step(buttons,tag):
- keys.clear();keys.update({b:1 for b in buttons});q=tick();trace.append({'tag':tag,'buttons':buttons,'scan':int(core.retro_health_scanlines()),'riot_hex':q.hex()});video.write(struct.pack('<HHI',geometry[0],geometry[1],len(last)));video.write(last);return q
+ keys.clear();keys.update({b:1 for b in buttons});q=tick();trace.append({'tag':tag,'buttons':buttons,'scan':int(core.retro_health_scanlines()),'riot_hex':q.hex()});return q
 # Existing tape and forks use no RAM injection; START is libretro console RESET.
-core.health_start(str(out/f'{label}_reset.bus').encode());core.health_frame(0)
 q=step([3]+([0] if fire else []),'reset_press');snap=q
-core.health_finish(b'/dev/null')
 for _ in range(5):q=step([3]+([0] if fire else []),'reset_hold')
 for _ in range(8):q=step([0] if fire else [],'reset_release_fire_held')
 held=q
@@ -37,7 +35,7 @@ for _ in range(3):q=step([],'fire_released')
 released=q
 q=step([0],'fresh_fire');fresh=q
 for _ in range(2):q=step([0],'fire_hold_after_fresh')
-core.health_finish(b'/dev/null');video.close();pcm.close();(out/'probe.wav').rename(out/f'{label}_probe.wav')
+core.health_finish(b'/dev/null');pcm.close()
 def fields(q):return {'stage':q[42],'level':q[2],'lives':q[44],'fire_wait':bool(q[31]&128),'phase':q[6],'halo':q[30],'arrow_dx':q[35],'score_lo':q[45],'score_hi':q[46],'stage_pause':q[62]}
 expected={'reset_stage1':snap[42]==1,'reset_level1':snap[2]==1,'reset_score_zero':snap[45]==0 and snap[46]==0,'reset_no_halo':snap[30]==0,'reset_no_arrow':snap[35]==0,'held_waits_fresh_fire':bool(held[31]&128),'fresh_fire_starts':not(fresh[31]&128),'all_frames_262':all(t['scan']==262 for t in trace)}
 result={'label':label,'checkpoint_frame':target,'natural_passive_frames_to_checkpoint':search_count,'checkpoint':fields(pre),'fire_held_during_reset':fire,'after_reset_press':fields(snap),'after_hold_release':fields(held),'after_fire_release':fields(released),'after_fresh_fire':fields(fresh),'scanlines':sorted(set(t['scan'] for t in trace)),'expected_checks':expected,'trace':trace,'limitations':'controller reset and state observation only; no TIA sound register trace, independent observer qualification not comprehensive'}
