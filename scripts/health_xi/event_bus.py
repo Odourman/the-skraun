@@ -10,7 +10,7 @@ inputs=(ref/'joystick_input.bin').read_bytes();states=gzip.decompress((ref/'post
 sys.argv=['frontend',str(so),str(rom),'/dev/null','0',str(out)]
 exec(compile((vendor/'fixture_frontend.py').read_text(),str(vendor/'fixture_frontend.py'),'exec'))
 core.retro_health_scanlines.restype=C.c_uint;core.health_finish.argtypes=[C.c_char_p]
-events={96:'grow_l1_l2',204:'arrow_two',205:'sword_arrow_two',206:'halo_arrow_two',330:'stage_pause',390:'stage_transition',442:'grow_l2_l3',542:'injury'}
+events={96:'grow_l1_l2',204:'arrow_two',205:'sword_arrow_two',206:'halo_armed_arrow_two',207:'halo_arrow_two_l2',330:'stage_pause',390:'stage_transition',442:'grow_l2_l3',542:'injury',1483:'halo_arrow_two_l3'}
 meta=[];frame_sink=gzip.open(out/'event_frames.gz','wb',compresslevel=2)
 for f in range(max(events)+3):
  cmd=inputs[f];keys.clear();keys.update({k:1 for k in (0,3,4,5,6,7) if cmd&(1<<k)}); pre=mem();do=f in events
