@@ -2,7 +2,7 @@ name: HEALTH XI targeted reset forks
 on:
   push:
     branches: [health/xi-runtime-evidence-20261215]
-    paths: [.github/workflows/health-xi-reset.yml, scripts/health_xi/reset_fork.py]
+    paths: [.github/workflows/health-xi-reset.yml, scripts/health_xi/reset_fork.py, scripts/health_xi/event_bus.py]
 permissions:
   contents: read
   actions: read
