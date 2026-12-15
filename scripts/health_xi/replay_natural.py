@@ -18,6 +18,7 @@ class PCM:
   if self.enabled:self.wav.writeframesraw(x)
  def close(self):self.wav.close()
 pcm=PCM(); refs={x['f']:x['rgb_crc32'] for x in prior['samples']}; stats=collections.Counter(); examples=[]; capture=[]
+raw_video=gzip.open(out/'consecutive_120.frames.gz','wb',compresslevel=2)
 for f,cmd in enumerate(inputs):
  before=mem();keys.clear();keys.update({k:1 for k in (0,3,4,5,6,7) if cmd&(1<<k)})
  pcm.enabled=2400<=f<4200
@@ -26,6 +27,8 @@ for f,cmd in enumerate(inputs):
   filename=out/f'bus_{f}.bin';core.health_start(str(filename).encode());core.health_frame(0);capture.append(f)
  q=tick()
  if capturing:core.health_finish(b'/dev/null')
+ if 2400<=f<2520:
+  raw_video.write(struct.pack('<HHI',geometry[0],geometry[1],len(last)));raw_video.write(last)
  actual_scan=core.retro_health_scanlines(); expected_scan=struct.unpack_from('<H',scans,2*f)[0]
  if q!=states[f*128:(f+1)*128] or actual_scan!=expected_scan: raise AssertionError(('reference mismatch',f,actual_scan,expected_scan))
  if f in refs:
@@ -38,7 +41,7 @@ for f,cmd in enumerate(inputs):
  if q[28] and before[28] and q[2]>before[2]:stats['growth']+=1
  if q[30] and q[35] and occ==2:stats['halo_arrow_two_occupied']+=1
  if occ>2 and len(examples)<10: examples.append({'frame':f,'values':[q[n] for n in (85,92,99)]})
-pcm.close();core.health_finish(b'/dev/null')
+pcm.close();raw_video.close();core.health_finish(b'/dev/null')
 with wave.open(str(out/'clip.wav'),'rb') as a, wave.open(str(ref/'clip.wav'),'rb') as b:
  pa=a.readframes(a.getnframes());pb=b.readframes(b.getnframes());pcm_equal=pa==pb
 report={'scope':'real controller-only replay, not new independent verification; observer from previous audit','frames':dict(stats),'reference_state_matches':12000,'reference_scan_matches':12000,'previous_rgb_matches':stats['rgb_crc_matches'],'pcm_clip_matches_previous_2400_4199':pcm_equal,'pcm_bytes':len(pa),'reference_pcm_bytes':len(pb),'minimum_sp_reported':hex(core.health_minpush()),'bus_capture_frames':capture,'possible_over_two':examples}
