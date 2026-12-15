@@ -44,5 +44,7 @@ for f,cmd in enumerate(inputs):
 pcm.close();raw_video.close();core.health_finish(b'/dev/null')
 with wave.open(str(out/'clip.wav'),'rb') as a, wave.open(str(ref/'clip.wav'),'rb') as b:
  pa=a.readframes(a.getnframes());pb=b.readframes(b.getnframes());pcm_equal=pa==pb
-report={'scope':'real controller-only replay, not new independent verification; observer from previous audit','frames':dict(stats),'reference_state_matches':12000,'reference_scan_matches':12000,'previous_rgb_matches':stats['rgb_crc_matches'],'pcm_clip_matches_previous_2400_4199':pcm_equal,'pcm_bytes':len(pa),'reference_pcm_bytes':len(pb),'minimum_sp_reported':hex(core.health_minpush()),'bus_capture_frames':capture,'possible_over_two':examples}
+offset=1257600
+overlap=pb[offset:]
+report={'scope':'real controller-only replay, not new independent verification; observer from previous audit','frames':dict(stats),'reference_state_matches':12000,'reference_scan_matches':12000,'previous_rgb_matches':stats['rgb_crc_matches'],'pcm_full_clips_equal':pcm_equal,'reference_pcm_overlap_offset_bytes':offset,'pcm_overlap_bytes':len(overlap),'pcm_overlap_equal':overlap==pa[:len(overlap)],'pcm_bytes':len(pa),'reference_pcm_bytes':len(pb),'minimum_sp_reported':hex(core.health_minpush()),'bus_capture_frames':capture,'possible_over_two':examples}
 (out/'replay-report.json').write_text(json.dumps(report,indent=2)+'\n');print(json.dumps(report))
