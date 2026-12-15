@@ -56,6 +56,11 @@ jobs:
           for spec in '204 gameplay_arrow 0' '80 halo 0' '330 stage_pause 0' '80 halo_fire_held 1' '204 death_search 0' '204 result_search 0'; do
             python3 scripts/health_xi/reset_fork.py $spec
           done | tee reset-results.log
+      - name: Record actual event-selected bus traces
+        shell: bash
+        run: |
+          set -euxo pipefail
+          python3 scripts/health_xi/event_bus.py | tee event-results.log
       - name: Execute bank2 RecordBest code
         shell: bash
         run: |
@@ -70,7 +75,11 @@ jobs:
           path: |
             smoke-complete.log
             reset-results.log
+            event-results.log
             best-cpu.log
             stage-cpu.log
             reset-evidence/*.json
-            reset-evidence/probe.wav
+            reset-evidence/*_probe.wav
+            reset-evidence/*_frames.gz
+            reset-evidence/*.bus
+            reset-evidence/event_audio.wav
