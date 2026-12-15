@@ -1,0 +1,67 @@
+name: HEALTH XI targeted reset forks
+on:
+  push:
+    branches: [health/xi-runtime-evidence-20261215]
+    paths: [.github/workflows/health-xi-reset.yml, scripts/health_xi/reset_fork.py]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  targeted:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 15923141516
+          repository: Odourman/The-Cabin-Atari2600
+          run-id: 47496574273
+          github-token: ${{ github.token }}
+          path: shared-toolchain
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          artifact-ids: 16881066322
+          repository: Odourman/the-skraun
+          run-id: 49543094043
+          github-token: ${{ github.token }}
+          path: frozen-artifact
+          merge-multiple: true
+      - name: Qualify toolchain
+        shell: bash
+        run: |
+          set -euxo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y xvfb xauth imagemagick libsdl2-2.0-0 libpng16-16 libgl1
+          mkdir kit-root host-compat
+          echo 'ae8b407a53457589d302ed493bcbf1e5bcadb5631d758c9396be9ca2331561c3  shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz' | sha256sum -c
+          tar -xzf shared-toolchain/atari2600-official-binary-toolchain-linux-amd64.tar.gz -C kit-root
+          printf '#!/bin/sh\nif [ "$1" = import ]; then shift; exec /usr/bin/import "$@"; fi\nexec /usr/bin/convert "$@"\n' > host-compat/magick
+          chmod +x host-compat/magick
+          export PATH="$PWD/host-compat:$PATH"
+          bash scripts/health9/atari2600-x11-bootstrap.sh kit-root/kit smoke-results 2>&1 | tee smoke-complete.log
+          grep -qx SMOKE_PASS smoke-complete.log
+      - name: Fork actual controller checkpoints
+        shell: bash
+        run: |
+          set -euxo pipefail
+          mkdir -p reset-evidence
+          cp frozen-artifact/build/arrow_halo_romdev4/THE_SKRAUN_FULLGAME1_ARROW_HALO_F6_NTSC.bin reset-evidence/frozen.bin
+          echo '533204f6090ecdf2d55092564e9fd737e6a9d7dbb3809ce9dd74e722704f3509  reset-evidence/frozen.bin' | sha256sum -c
+          gzip -dc scripts/health_xi/vendor/observer-final.so.gz > reset-evidence/observer-final.so
+          echo '82a500026eb13e0c8e5df989b7aaf4b3d252a9b0ccb1bb4b587aa597488d9f9c  reset-evidence/observer-final.so' | sha256sum -c
+          echo 'bfe66dd22c0e130168aaac52af04c47b97275c48b6eb4f06bca8a2eab7bf7ccb  scripts/health_xi/vendor/telemetry-reference.tar.gz' | sha256sum -c
+          tar -xzf scripts/health_xi/vendor/telemetry-reference.tar.gz -C reset-evidence
+          for spec in '120 gameplay 0' '80 halo 0' '330 stage_pause 0' '80 halo_fire_held 1'; do
+            python3 scripts/health_xi/reset_fork.py $spec
+          done | tee reset-results.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: health-xi-targeted-reset
+          path: |
+            smoke-complete.log
+            reset-results.log
+            reset-evidence/*.json
+            reset-evidence/probe.wav
