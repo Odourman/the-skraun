@@ -309,10 +309,9 @@ InitializeGame:
         sta KnightX
         lda #2
         sta OrbMask
-        lda #0
-        sta ArrowCool
-        sta ArrowDX
-        sta ArrowDY
+        bne InitPlayerPosition ; Z=0 after LDA #2; fixed suffix and return PCs
+        ORG $F1B6             ; filled after checking listing
+InitPlayerPosition:
         lda #80
         sta PlayerX
         lda #88
@@ -1642,17 +1641,19 @@ P1Validate:
         ; pairs only, now unequal in tint. Retain the primary actor/arrow.
         lda ArrowDX
         beq P1Geometry
-        bne P1RejectArrow
 P1RejectArrow:
         jmp P1Reject
+        ORG $FBBA             ; keep all following code addresses stable
 P1Geometry:
         lda P1ScratchX
         cmp #90
         bcs XFAbsoluteX
         cmp #14
         bcc XFAlternate
-        lda ArrowDX
-        bne XFAlternate
+        ; P1Geometry can only be entered with ArrowDX=0; no intervening write.
+        bcs P1BaseCheck      ; CMP #14 established carry; no redundant RAM read
+        ORG $FBC8            ; preserve the JSR address and return stack bytes
+P1BaseCheck:
         jsr XIBaseX         ; physical origin is PlayerX during aura
         sec
         sbc P1ScratchX
