@@ -1442,7 +1442,7 @@ P1P0Bottom  = $97
 P1Budget    = $0284
 P1ScratchX  = $90
 P1ScratchY  = $91
-P1ScratchPose = $92
+P1ScratchPose = $83  ; JoyState is dead here; PrepareHudLife overwrites it before HUD/next input
 
 PlanP1:
         jsr XVIClipPrimaryP1
@@ -1507,12 +1507,12 @@ XIPlanSave:
         pha
         lda $91
         pha
-        lda $92
-        pha
+        ; $92 remains HUD data. Pose scratch now aliases dead JoyState.
         lda $A7
         cmp #52
         bne XIOrdinaryPick
         jmp XIHaloPick
+        ORG $FAEC
 XIOrdinaryPick:
         lda $E4
         cmp #2
@@ -1737,9 +1737,8 @@ P1Alternate:
         cmp #4
         bcs P1Reject
         jmp P1TryRanger
+        ORG $FC4F
 P1Reject:
-        pla
-        sta $92
         pla
         sta $91
         pla
