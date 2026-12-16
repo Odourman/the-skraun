@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "arrow_halo_romdev4"
 OUT.mkdir(parents=True, exist_ok=True)
-EXPECTED = "4f02c71a46ba947a3b9dffe5cc7a50898ff4ad49a65476b731e91be6c50c8f47"  # OPT I address-preserving checkpoint (not promoted)
+EXPECTED = "74453daa275fa8fe8fbe0f5946f751b229b6b305f68abd1ca48f16a459980621"  # OPT II IPKG strict checkpoint (not promoted)
 FROZEN_BASE = "ac110a92a4784fd055cb3eda517a6ce559695e5b"
 parts = []
 usage = []
