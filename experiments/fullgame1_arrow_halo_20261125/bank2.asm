@@ -1546,10 +1546,9 @@ P1TryKnight:
         bne P1KnightWarning
         lda $D3,x
         bne P1KnightStrike
-        lda $D6,x
-        bpl P1WalkNormal
-        ldy #0
-        beq P1Locked
+        ; D6 sign was checked at P1TryKnight, no intervening writer.
+        beq P1WalkNormal     ; Z=1 from the preceding strike check
+        ORG $FB2D             ; preserve all suffix addresses
 P1WalkNormal:
         lda $D6,x
         and #4
@@ -1610,9 +1609,10 @@ XIRangerAllowed:
         sbc $DF
         sta P1ScratchY
         ldy #4
-        lda $E3
-        cmp #$10
-        bcs P1RangerOldFace
+        ; PlanP1 rejects E3 >= $10 before any planner entry; unchanged E3.
+        bne P1RangerActive    ; Z=0 from LDY #4
+        ORG $FB8C             ; preserve all suffix addresses
+P1RangerActive:
         lda $E0
         beq P1RangerRelease
         iny
