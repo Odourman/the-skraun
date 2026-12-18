@@ -368,7 +368,7 @@ AudioBankReturn:
         lda $FFF8       ; bank2 next fetch $F6ED is an RTS
 
         ORG $F6FE
-        jmp ResultPrepare
+        jmp ModeResultOrHUD
         ORG $F701
 ResultPrepare:
         lda #0
@@ -707,6 +707,70 @@ ResultD3_4:
         dc.b $80,$00,$80,$80,$80,$80,$80,$80,$80,$80,$80,$00,$80,$80,$80,$00,$00,$80,$80,$80,$80,$00,$80,$80,$80,$80,$80,$80,$80,$80,$80,$00,$00,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80,$80
 ResultD4_4:
         dc.b $38,$10,$38,$38,$28,$38,$38,$38,$38,$38,$28,$30,$08,$08,$28,$20,$20,$08,$28,$28,$28,$10,$38,$38,$38,$38,$38,$08,$38,$38,$28,$10,$20,$08,$08,$08,$28,$08,$28,$08,$38,$38,$38,$38,$08,$38,$38,$08,$38,$38
+        ORG $FC00
+ModeResultOrHUD:
+        bit $9F
+        bmi TitleHUD
+        jmp ResultPrepare
+; Title-only HUD: original arena, timing, actor art and colors are unchanged.
+TitleHUD:
+        lda #$0E
+        sta $08
+        lda #0
+        sta $0A
+        ldx #0
+        ldy #5
+        lda $86
+        and #$20
+        beq TitleHudRange
+        ldx #5
+        ldy #10
+TitleHudRange:
+        sty $94
+TitleHudLine:
+        sta $02
+        lda TitleHUD0,x
+        sta $0D
+        lda TitleHUD1,x
+        sta $0E
+        lda TitleHUD2,x
+        sta $0F
+        REPEAT 7
+        nop
+        REPEND
+        lda TitleHUD3,x
+        sta $0D
+        lda TitleHUD4,x
+        sta $0E
+        lda TitleHUD5,x
+        sta $0F
+        lsr $83
+        bcs TitleHudLine
+        inx
+        cpx $94
+        bne TitleHudLine
+        sta $02
+        lda #0
+        sta $0D
+        sta $0E
+        sta $0F
+        lda $AA
+        and #1
+        ora #$20
+        sta $0A
+        jmp HudExitToGraphics
+TitleHUD0:
+        dc.b 112,16,16,16,112,224,32,96,32,224
+TitleHUD1:
+        dc.b 132,138,142,138,234,86,85,38,84,84
+TitleHUD2:
+        dc.b 119,17,119,68,119,110,162,102,162,174
+TitleHUD3:
+        dc.b 208,80,80,80,208,224,64,64,64,64
+TitleHUD4:
+        dc.b 157,17,25,17,145,58,34,50,34,34
+TitleHUD5:
+        dc.b 230,42,102,42,234,115,21,51,21,117
         ORG $FFE8
 ColdGateway:
         nop

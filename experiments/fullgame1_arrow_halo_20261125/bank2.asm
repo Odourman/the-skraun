@@ -220,11 +220,11 @@ GameStartNew:
         ; Stage-0 reset/initialization already performs two bank changes
         ; and map/actor setup. Avoid running all combat/sound work again
         ; inside the same overscan frame.
-        jmp GameBankReturn
+        jmp TitleSeedSelect
 GameInitialized:
         bit AttackState
         bpl GameStarted
-        jmp GameBankReturn
+        jmp TitleSelectInput
 GameStarted:
         lda Invulnerable
         bmi RunRespawnFrame
@@ -296,7 +296,7 @@ InitializeGame:
         lda #$80
         sta AttackState   ; return to FIRE prompt on cold start and RESET
         lda $86
-        and #$C7          ; preserve sampled FIRE and orb dirty through RESET
+        and #$F7          ; retain title choice and button latches on RESET
         sta $86
         lda #0
         sta ArrowCool
@@ -445,6 +445,16 @@ KBDir = $EB
 KBNewX = $90
 KBNewY = $91
 
+; Bounded authentic title press; RESET has already run, SELECT is sampled first.
+TitleMaybeStart:
+        bit AttackState
+        bvc TitleRemain
+        lda #0
+        sta AttackState
+        sta ScoreTop
+        jmp GameStarted
+TitleRemain:
+        jmp GameBankReturn
         ORG $F2AF
 KnockInit:
         lda KBX,x
@@ -1397,6 +1407,31 @@ KBExit:
 KnockDX: dc.b 1,-1,0,0,1,-1,1,-1
 KnockDY: dc.b 0,0,1,-1,1,1,-1,-1
 KnockPattern: dc.b 0,3,0,3,0,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3
+; Only called while awaiting start, or when initialization enters that state.
+; Phase bit 4 = SELECT held; bit 5 = Expert. RESET wins. A fresh FIRE
+; consumes the mode selected by this frame before entering gameplay.
+TitleSeedSelect:
+        lda $86
+        ora #$10
+        sta $86
+TitleSelectInput:
+        lda SWCHB
+        lsr
+        lsr
+        bcc TitleSelectDown
+        lda $86
+        and #$EF
+        jmp TitleSelectStore
+TitleSelectDown:
+        lda #$10
+        bit $86
+        bne TitleSelectDone
+        lda $86
+        eor #$30
+TitleSelectStore:
+        sta $86
+TitleSelectDone:
+        jmp TitleMaybeStart
         ORG $FA40
 ; ScoreTop is a glyph offset (0..45); prompt 50 never counts.
 RecordBest:
@@ -1914,16 +1949,9 @@ XXIVGuard3:
         bcs XXIVGuardRearm
         jsr ArrowSubstep
         lda ArrowDX
-        beq XXIVGuardDone
-        ; fourth step uses original guard without repeating optional steps
-        bit $0285
-        bmi XXIVGuardDone
-        lda $0284
-        cmp #10
-        bcc XXIVGuardDone
-        cmp #35
-        bcs XXIVGuardRearm
-        jmp ArrowSubstep
+        bne XXIVGuard3     ; guarded by real RIOT time, not an arbitrary step count
+        jmp XXIVGuardDone
+        ds $FFCE-*,0
 XXIVGuardRearm:
         jmp H9RearmSound
 XXIVGuardDone:

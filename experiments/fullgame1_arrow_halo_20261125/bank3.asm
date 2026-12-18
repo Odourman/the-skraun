@@ -185,7 +185,7 @@ Frame:
         cmp #3
         bne PhaseGood
         lda Phase
-        and #$C4          ; preserve RESET, FIRE and orb dirty bit
+        and #$F4          ; preserve RESET, FIRE, selected mode, SELECT latch and orb dirty bit
         sta Phase
 PhaseGood:
         jsr MovementAllowed
@@ -734,7 +734,7 @@ IXFaceStore:
 ; Pre-frame arrow/halo disjointness guaranteed by bank2 tick.
         ds $F409-*,0      ; keep the original visible entry and following data fixed
 VisibleGate:
-        jsr HudDraw
+        jsr ModeHudDispatch
         ldy Stage
         lda RasterWorldColors,y
         sta COLUPF
@@ -975,8 +975,13 @@ HudIndices:
         ldy ScoreTop
         ldx #0
         rts
-HudLifeOffsets:
-        dc.b 0,5,10,15,20,25,30,35,40,45
+; Previous unreferenced HudLifeOffsets slot, exactly ten bytes.
+ModeHudDispatch:
+        bit AttackState
+        bmi ModeHudDraw
+        jmp HudDraw
+ModeHudDraw:
+        jmp ResultBankEnter
 ArenaBackground:
         dc.b 0,0,0,2,2,0,0,0,0
 
@@ -1318,9 +1323,11 @@ FreshAttack:
         sta HaloFrames
         jmp AttackRadius
 StartWaitPress:
-        lda #0
-        sta AttackState       ; the start press is consumed by the latch
-        sta ScoreTop
+        ; Forward the fresh press after SELECT sampling on this same frame.
+        lda #$C0
+        sta AttackState
+        nop
+        nop
 AttackRadius:
         jmp AttackRadiusImpl
 

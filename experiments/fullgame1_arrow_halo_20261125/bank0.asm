@@ -347,8 +347,8 @@ KnightTryRest:
 KnightReady:
         jsr XXIReadyRange
         beq KnightChase
-        lda #14
-        sta K1Warn,x
+        jsr ModeKnightWarn
+        nop
         ; Short telegraph cue: never interrupt an existing sound event.
         lda #$B0
         jsr QueueSound
@@ -363,24 +363,17 @@ FaceRight:
         sta K1Facing,x
         rts
 KnightChase:
-        ; Keep actual K1/K2 collision rectangles consistent with the world.
-        ; All three trials run offscreen in F6 bank0, not in the 76c kernel.
         txa
         eor FrameCount
         and #7
         tay
-        lda K1X,x
-        cmp PlayerX
-        beq IXAxisStep
-        lda K1Y,x
-        cmp PlayerY
-        beq IXAxisStep
-        lda IXAxisCadence,y
-        beq KnightReturn
+        lda $86
+        and #$20
         bne KnightMoveStart
-IXAxisStep:
         lda IXAxisCadence,y
         beq KnightReturn
+        jmp KnightMoveStart
+        ds $F219-*,0
 KnightMoveStart:
         lda K1X,x
         sta ScratchMin
@@ -1189,12 +1182,8 @@ RangerHaloCheck:
 XXIReadyRange:
         txa
         beq XXIRangeNormal
-        ldy Stage
-        lda K1Warn
-        cmp XXIStagger,y
-        bcc XXIRangeNormal
-        lda #0
-        rts
+        jmp ModeKnightStagger
+        ds 9,0
 XXIRangeNormal:
         jmp KnightInRange
 ; XVI: obsolete equal-tint copy eligibility removed.
@@ -1665,8 +1654,8 @@ RangerOnlyEnemy:
 ; Equal threats use the same cyclic live-actor cursor as peaceful frames.
 ; Damage still checks the previously displayed active strike.
 AdaptiveSelect:
-        ; XVIII: decouple the two-seat rotation from the alternating L3 half.
-        jmp XVIIIPhaseSelect
+        ; Preserve normal rotation except final Expert warning raster.
+        jmp ExpertWarnVisible
 ASRoundRobin:
         ldy #3
 ASRRLoop:
@@ -1749,6 +1738,89 @@ IXEntryFull:
         sta K1Rest,x
 IXEntryDone:
         jmp IXGaitStep
+; Preserve the old K2 stagger as elapsed time rather than raw countdown.
+; During Expert strike, the original 14-tick telegraph would still be alive.
+ModeKnightWarn:
+        lda $86
+        and #$20
+        beq ModeWarnClassic
+        lda #2
+        bne ModeWarnStore
+ModeWarnClassic:
+        lda #10
+ModeWarnStore:
+        sta K1Warn,x
+        rts
+ModeKnightStagger:
+        ldy Stage
+        lda $86
+        and #$20
+        beq ModeStaggerClassic
+        lda K1Warn
+        beq ModeStaggerExpertStrike
+        clc
+        adc #12
+        jmp ModeStaggerCompare
+ModeStaggerExpertStrike:
+        lda K1Strike
+        beq ModeStaggerClear
+        clc
+        adc #1
+        jmp ModeStaggerCompare
+ModeStaggerClassic:
+        lda K1Warn
+        beq ModeStaggerClassicStrike
+        clc
+        adc #4
+        jmp ModeStaggerCompare
+ModeStaggerClassicStrike:
+        lda K1Strike
+        cmp #8
+        bcc ModeStaggerClear
+        sbc #7
+ModeStaggerCompare:
+        cmp XXIStagger,y
+        bcc ModeStaggerClear
+        lda #0
+        rts
+ModeStaggerClear:
+        jmp KnightInRange
+; Only the last Expert warning tick gets first use of P1. Use the existing
+; slot liveness and normal cursor on all other frames. No change to logical
+; warning, strikes, damage gates, pattern index or frame cadence.
+ExpertWarnVisible:
+        lda $86
+        and #$20
+        beq ExpertWarnNormal
+        lda K1Warn
+        cmp #1
+        bne ExpertWarnK2Only
+        lda K1Alive
+        beq ExpertWarnK2Only
+        bmi ExpertWarnK2Only
+        lda K2Warn
+        cmp #1
+        bne ExpertWarnK1
+        lda K2Alive
+        beq ExpertWarnK1
+        bmi ExpertWarnK1
+        lda NextSlot
+        beq ExpertWarnK2
+ExpertWarnK1:
+        lda #0
+        rts
+ExpertWarnK2Only:
+        lda K2Warn
+        cmp #1
+        bne ExpertWarnNormal
+        lda K2Alive
+        beq ExpertWarnNormal
+        bmi ExpertWarnNormal
+ExpertWarnK2:
+        lda #1
+        rts
+ExpertWarnNormal:
+        jmp XVIIIPhaseSelect
         ORG $FC00
 RepositionSurvivors:
         lda #0
