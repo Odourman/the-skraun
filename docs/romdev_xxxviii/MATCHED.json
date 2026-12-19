@@ -1,0 +1,18 @@
+{
+  "timing-512": {
+    "cases": 512,
+    "nonidentical_fields": {
+      "video_edges": 512
+    },
+    "nonidentical_tia_edges": {
+      "(2, 13, 0)": 512
+    }
+  },
+  "quiet-160": {
+    "cases": 160,
+    "nonidentical_fields": {
+      "edges": 160
+    },
+    "nonidentical_tia_edges": {}
+  }
+}

@@ -1,0 +1,324 @@
+diff --git a/baseline/experiments/fullgame1_arrow_halo_20261125/bank0.asm b/work/experiments/fullgame1_arrow_halo_20261125/bank0.asm
+index 1c8d9b1..a254e6f 100644
+--- a/baseline/experiments/fullgame1_arrow_halo_20261125/bank0.asm
++++ b/work/experiments/fullgame1_arrow_halo_20261125/bank0.asm
+@@ -1556,10 +1556,11 @@ NoExtraLife:
+         lda StageKills
+         cmp KillsNeed
+         bcc AwardDone
+-        lda #60
++        lda #$80           ; XXXVIII: exit running, bit 6 = fully offscreen
+         sta StagePause
+-        lda #$60
+-        jsr QueueSound
++        jsr ExitRetire
++        nop
++        nop
+ AwardDone:
+         rts
+ 
+@@ -1821,6 +1822,14 @@ ExpertWarnK2:
+         rts
+ ExpertWarnNormal:
+         jmp XVIIIPhaseSelect
++        ORG $FB92
++ExitRetire:
++        lda #0
++        sta ArrowDX
++        sta ArrowDY
++        sta HaloFrames
++        lda #$60
++        jmp QueueSound
+         ORG $FC00
+ RepositionSurvivors:
+         lda #0
+diff --git a/baseline/experiments/fullgame1_arrow_halo_20261125/bank1.asm b/work/experiments/fullgame1_arrow_halo_20261125/bank1.asm
+index 81de78a..7fc39c1 100644
+--- a/baseline/experiments/fullgame1_arrow_halo_20261125/bank1.asm
++++ b/work/experiments/fullgame1_arrow_halo_20261125/bank1.asm
+@@ -355,7 +355,7 @@ HudPF2Low:
+ 
+         ORG $F6BB
+ HudEntryFromGraphics:
+-        jmp HudPrepare
++        jmp StageExitHud
+         ORG $F6C0
+ HudExitToGraphics:
+         lda $FFF9
+@@ -712,19 +712,18 @@ ModeResultOrHUD:
+         bit $9F
+         bmi TitleHUD
+         jmp ResultPrepare
+-; Title-only HUD: original arena, timing, actor art and colors are unchanged.
+ TitleHUD:
+         lda #$0E
+         sta $08
+         lda #0
+         sta $0A
+         ldx #0
+-        ldy #5
++        ldy #21
+         lda $86
+         and #$20
+         beq TitleHudRange
+-        ldx #5
+-        ldy #10
++        ldx #21
++        ldy #42
+ TitleHudRange:
+         sty $94
+ TitleHudLine:
+@@ -744,8 +743,6 @@ TitleHudLine:
+         sta $0E
+         lda TitleHUD5,x
+         sta $0F
+-        lsr $83
+-        bcs TitleHudLine
+         inx
+         cpx $94
+         bne TitleHudLine
+@@ -754,23 +751,95 @@ TitleHudLine:
+         sta $0D
+         sta $0E
+         sta $0F
++        sta $83    ; original title consumed its private HUD row-repeat mask
+         lda $AA
+         and #1
+         ora #$20
+         sta $0A
++        ldx #170          ; 14 extra menu lines replace only blank arena top margin
+         jmp HudExitToGraphics
++        ORG $FD00
+ TitleHUD0:
+-        dc.b 112,16,16,16,112,224,32,96,32,224
++        dc.b $40,$40,$C0,$C0,$C0,$C0,$C0,$C0,$40,$40,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$40,$40,$C0,$C0,$C0,$C0,$C0,$C0,$40,$40
+ TitleHUD1:
+-        dc.b 132,138,142,138,234,86,85,38,84,84
++        dc.b $0E,$0E,$08,$08,$88,$88,$08,$08,$0E,$0E,$00,$0E,$0E,$08,$08,$0C,$0C,$08,$08,$0E,$0E,$0E,$0E,$08,$08,$08,$08,$08,$08,$0E,$0E,$00,$0E,$0E,$08,$08,$8C,$8C,$08,$08,$0E,$0E
+ TitleHUD2:
+-        dc.b 119,17,119,68,119,110,162,102,162,174
++        dc.b $21,$21,$51,$51,$71,$71,$51,$51,$57,$57,$00,$35,$35,$55,$55,$32,$32,$15,$15,$15,$15,$21,$21,$51,$51,$71,$71,$51,$51,$57,$57,$00,$35,$35,$55,$55,$32,$32,$15,$15,$15,$15
+ TitleHUD3:
+-        dc.b 208,80,80,80,208,224,64,64,64,64
++        dc.b $70,$70,$10,$10,$70,$70,$40,$40,$70,$70,$00,$70,$70,$10,$10,$30,$30,$10,$10,$70,$70,$70,$70,$10,$10,$70,$70,$40,$40,$70,$70,$00,$70,$70,$10,$10,$30,$30,$10,$10,$70,$70
+ TitleHUD4:
+-        dc.b 157,17,25,17,145,58,34,50,34,34
++        dc.b $EE,$EE,$84,$84,$E4,$E4,$24,$24,$EE,$EE,$00,$CE,$CE,$A4,$A4,$C4,$C4,$A4,$A4,$A4,$A4,$EE,$EE,$84,$84,$E4,$E4,$24,$24,$EE,$EE,$00,$CE,$CE,$A4,$A4,$C4,$C4,$A4,$A4,$A4,$A4
+ TitleHUD5:
+-        dc.b 230,42,102,42,234,115,21,51,21,117
++        dc.b $07,$07,$01,$01,$01,$01,$01,$01,$07,$07,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$07,$07,$01,$01,$01,$01,$01,$01,$07,$07,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
++; Runs in the existing HUD bank visit, before the graphics bank positions P0.
++; During StagePause ArrowX is dead; it carries the pre-shifted P0 GRP mask.
++; 4-clock aligned interior steps give pixel-exact size-1/2/4 edge clipping.
++StageExitHud:
++        bit $BE
++        bmi StageExitRun
++        jmp HudPrepare
++StageExitRun:
++        lda $9C
++        ora $BE
++        sta $BE     ; retain the actual orb state in the exit's spare bit 1
++        lda #0
++        sta $9C     ; no pickup along a forced path; bank 2 restores display state this frame
++        ldx $82
++        lda $80
++        clc
++        adc #4
++        and #$FC
++        cmp ExitEndX,x
++        bcc ExitPositionReady
++        lda ExitEndX,x
++        ldy #$C0
++        sty $BE
++ExitPositionReady:
++        sta $80
++        eor #$FF
++        sec
++        adc ExitEndX,x
++        cpx #1
++        beq ExitSampleColumns
++        lsr
++        cpx #2
++        beq ExitSampleColumns
++        lsr
++ExitSampleColumns:
++        cmp #8
++        bcc ExitMaskIndex
++        lda #8
++ExitMaskIndex:
++        tay
++        lda ExitPixelMasks,y
++        sta $B8
++        lda #0
++        sta $8E  ; facing right, no joystick reaches motion
++        sta $9E  ; render the body, even if a stale diagnostic halo was armed
++        sta $A3  ; retired projectile cannot overlap the exit sprites
++        sta $A4
++        txa
++        asl
++        tax
++        lda $8D
++        and #8
++        beq ExitGaitA
++        inx
++ExitGaitA:
++        lda ExitGaitLo,x
++        sta $8B
++        lda ExitGaitHi,x
++        sta $8C
++        jmp HudPrepare
++ExitEndX:
++        dc.b 160,164,168,176
++ExitPixelMasks:
++        dc.b $00,$80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
++; Exact existing bank 3 right-facing A and B sprite addresses.
++ExitGaitLo:
++        dc.b 0,0,$72,$7E,$00,$14,$00,$1E
++ExitGaitHi:
++        dc.b 0,0,$F5,$F5,$F6,$F6,$F7,$F7
+         ORG $FFE8
+ ColdGateway:
+         nop
+diff --git a/baseline/experiments/fullgame1_arrow_halo_20261125/bank2.asm b/work/experiments/fullgame1_arrow_halo_20261125/bank2.asm
+index 27f65e6..edb83b1 100644
+--- a/baseline/experiments/fullgame1_arrow_halo_20261125/bank2.asm
++++ b/work/experiments/fullgame1_arrow_halo_20261125/bank2.asm
+@@ -55,7 +55,7 @@ OrbX        = $BA
+ OrbDirty    = $BB
+ BonusLo     = $BC  ; points since last 20,000-point extra life
+ BonusHi     = $BD
+-StagePause  = $BE  ; 24f real transition delay on stage clear
++StagePause  = $BE  ; XXXVIII: $80 exits right, $C0 offscreen frame completed
+ ScratchY    = $EB
+ INPT4       = $3C
+ 
+@@ -230,16 +230,17 @@ GameStarted:
+         bmi RunRespawnFrame
+         lda StagePause
+         beq StagePauseDone
+-        dec StagePause
+-        bne GamePauseOnly
+-        jsr NextStage
++        bit StagePause
++        bvc GamePauseOnly
++        jsr ExitFinish
+         ; Finish this frame: first new-stage audio tick occurs next frame.
+         jmp GameBankReturn
+ GamePauseOnly:
+-        ; Completed wave: no stationary projectile during the two-second clear pause.
+-        lda #0
+-        sta ArrowDX
+-        sta ArrowDY
++        ; Restore the orb's visual state without a pickup; FIRE latch still follows the physical button.
++        jsr ExitKeepProps
++        nop
++        nop
++        nop
+         jsr SetWorldColors
+         jsr UpdateSound
+         jmp GameBankReturn
+@@ -1956,10 +1957,25 @@ XXIVGuardRearm:
+         jmp H9RearmSound
+ XXIVGuardDone:
+         rts
++        ORG $FFD2
++ExitFinish:
++        lda #0
++        sta HaloFrames
++        sta HaloRadius
++        jmp NextStage
+         ORG $FFE0
+ KnockBankReturn:
+         lda $FFF6
+         jmp Knockback       ; entry fetched here after bank0 switch
++        ORG $FFE6
++ExitKeepProps:
++        lda StagePause
++        and #2
++        sta OrbMask
++        lda #0
++        sta HaloFrames
++        sta HaloRadius
++        rts
+         ORG $FFFC
+         dc.w GameBankReset
+         dc.w GameBankReset
+diff --git a/baseline/experiments/fullgame1_arrow_halo_20261125/bank3.asm b/work/experiments/fullgame1_arrow_halo_20261125/bank3.asm
+index ff4f5f1..7d77306 100644
+--- a/baseline/experiments/fullgame1_arrow_halo_20261125/bank3.asm
++++ b/work/experiments/fullgame1_arrow_halo_20261125/bank3.asm
+@@ -64,6 +64,7 @@ WorldPFPtr = $EC   ; low/high dynamic physically visible M1 row pointer; old Row
+ GfxPtr      = $8B   ; 2 bytes
+ FrameCount  = $8D
+ Facing      = $8E   ; 0 future RIGHT = source old LEFT, 1 future LEFT = source old RIGHT
++StagePause  = $BE       ; high bit is set from clear through the blank exit frame
+ MotionDid   = $8F
+ TryX        = $90
+ TryY        = $91
+@@ -738,12 +739,12 @@ VisibleGate:
+         ldy Stage
+         lda RasterWorldColors,y
+         sta COLUPF
+-        ldx Stage
+-        lda ArenaBackground,x
+-        sta COLUBK
+-        ldx #184          ; seven HUD rows use two blank top-margin lines
++        lda ArenaBackground,y
++        sta COLUBK       ; X is set by the selected HUD: 184 play / 170 title
++        bit Stage        ; make the original gameplay WSYNC phase exact
+         lda #0
+         jmp Visible
++        ds $F421-*,0
+ HudLifeDigits:
+         dc.b $70,$50,$50,$50,$70
+         dc.b $20,$30,$20,$20,$70
+@@ -1063,6 +1064,7 @@ GameBankReturn:
+ MovementAllowed:
+         lda AttackState
+         ora Invulnerable
++        ora StagePause
+         eor #$80
+         and #$80
+         rts
+@@ -1409,8 +1411,8 @@ SuppressPauseP1:
+         beq PauseP1Done
+         lda #200
+         sta EnemyBottom      ; out of visible row range
+-        lda #$20
+-        sta NUSIZ1
++        lda ArrowX           ; inactive projectile byte: clipping mask from bank 1
++        sta HaloRowPtr
+         jmp XIVPauseTintTail ; offscreen only, preserve all original writes
+ PauseP1Done:
+         rts
+@@ -1432,6 +1434,7 @@ NewHaloSetup:
+         sta ENAM0
+         sta $0B              ; REFP0: body masks are already mirrored in ROM
+         jsr SuppressPauseP1
++        bne AuraDone         ; pause tail leaves A=$0A (nonzero), never draw the halo
+         lda HaloFrames
+         beq AuraDone
+         ldx Level
+@@ -1535,6 +1538,7 @@ HudAdvance:
+         and #1
+         ora #$20
+         sta CTRLPF
++        ldx #184
+         rts
+ 
+         ORG $FED2
+diff --git a/baseline/experiments/fullgame1_arrow_halo_20261125/build.py b/work/experiments/fullgame1_arrow_halo_20261125/build.py
+index 5e3413a..3a4ced6 100644
+--- a/baseline/experiments/fullgame1_arrow_halo_20261125/build.py
++++ b/work/experiments/fullgame1_arrow_halo_20261125/build.py
+@@ -8,8 +8,8 @@ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[1]
+ OUT = ROOT / "build" / "arrow_halo_romdev4"
+ OUT.mkdir(parents=True, exist_ok=True)
+-EXPECTED = "0a68f9058842b4c201cc017c3841b5bf02afff921c669976af1f39a24ca331a2"  # XXXVII scoped developer candidate (not promoted)
+-FROZEN_BASE = "ac110a92a4784fd055cb3eda517a6ce559695e5b"
++EXPECTED = "2ec6bebfde18e6e0f74d1d2b09226af0528bcc60f095e737eee00890a81e646f"  # XXXVIII development candidate, not release
++FROZEN_BASE = "8e30e26bd9d5de777b9aa17809eb9f4d1ed37073"
+ parts = []
+ usage = []
+ for n in range(4):
