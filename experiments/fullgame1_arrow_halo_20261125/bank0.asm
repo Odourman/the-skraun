@@ -1556,10 +1556,11 @@ NoExtraLife:
         lda StageKills
         cmp KillsNeed
         bcc AwardDone
-        lda #60
+        lda #$80           ; XXXVIII: exit running, bit 6 = fully offscreen
         sta StagePause
-        lda #$60
-        jsr QueueSound
+        jsr ExitRetire
+        nop
+        nop
 AwardDone:
         rts
 
@@ -1821,6 +1822,14 @@ ExpertWarnK2:
         rts
 ExpertWarnNormal:
         jmp XVIIIPhaseSelect
+        ORG $FB92
+ExitRetire:
+        lda #0
+        sta ArrowDX
+        sta ArrowDY
+        sta HaloFrames
+        lda #$60
+        jmp QueueSound
         ORG $FC00
 RepositionSurvivors:
         lda #0

@@ -64,6 +64,7 @@ WorldPFPtr = $EC   ; low/high dynamic physically visible M1 row pointer; old Row
 GfxPtr      = $8B   ; 2 bytes
 FrameCount  = $8D
 Facing      = $8E   ; 0 future RIGHT = source old LEFT, 1 future LEFT = source old RIGHT
+StagePause  = $BE       ; high bit is set from clear through the blank exit frame
 MotionDid   = $8F
 TryX        = $90
 TryY        = $91
@@ -738,12 +739,12 @@ VisibleGate:
         ldy Stage
         lda RasterWorldColors,y
         sta COLUPF
-        ldx Stage
-        lda ArenaBackground,x
-        sta COLUBK
-        ldx #184          ; seven HUD rows use two blank top-margin lines
+        lda ArenaBackground,y
+        sta COLUBK       ; X is set by the selected HUD: 184 play / 170 title
+        bit Stage        ; make the original gameplay WSYNC phase exact
         lda #0
         jmp Visible
+        ds $F421-*,0
 HudLifeDigits:
         dc.b $70,$50,$50,$50,$70
         dc.b $20,$30,$20,$20,$70
@@ -1063,6 +1064,7 @@ GameBankReturn:
 MovementAllowed:
         lda AttackState
         ora Invulnerable
+        ora StagePause
         eor #$80
         and #$80
         rts
@@ -1409,8 +1411,8 @@ SuppressPauseP1:
         beq PauseP1Done
         lda #200
         sta EnemyBottom      ; out of visible row range
-        lda #$20
-        sta NUSIZ1
+        lda ArrowX           ; inactive projectile byte: clipping mask from bank 1
+        sta HaloRowPtr
         jmp XIVPauseTintTail ; offscreen only, preserve all original writes
 PauseP1Done:
         rts
@@ -1432,6 +1434,7 @@ NewHaloSetup:
         sta ENAM0
         sta $0B              ; REFP0: body masks are already mirrored in ROM
         jsr SuppressPauseP1
+        bne AuraDone         ; pause tail leaves A=$0A (nonzero), never draw the halo
         lda HaloFrames
         beq AuraDone
         ldx Level
@@ -1535,6 +1538,7 @@ HudAdvance:
         and #1
         ora #$20
         sta CTRLPF
+        ldx #184
         rts
 
         ORG $FED2

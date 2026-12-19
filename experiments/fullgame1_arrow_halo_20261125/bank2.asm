@@ -55,7 +55,7 @@ OrbX        = $BA
 OrbDirty    = $BB
 BonusLo     = $BC  ; points since last 20,000-point extra life
 BonusHi     = $BD
-StagePause  = $BE  ; 24f real transition delay on stage clear
+StagePause  = $BE  ; XXXVIII: $80 exits right, $C0 offscreen frame completed
 ScratchY    = $EB
 INPT4       = $3C
 
@@ -230,16 +230,17 @@ GameStarted:
         bmi RunRespawnFrame
         lda StagePause
         beq StagePauseDone
-        dec StagePause
-        bne GamePauseOnly
-        jsr NextStage
+        bit StagePause
+        bvc GamePauseOnly
+        jsr ExitFinish
         ; Finish this frame: first new-stage audio tick occurs next frame.
         jmp GameBankReturn
 GamePauseOnly:
-        ; Completed wave: no stationary projectile during the two-second clear pause.
-        lda #0
-        sta ArrowDX
-        sta ArrowDY
+        ; Restore the orb's visual state without a pickup; FIRE latch still follows the physical button.
+        jsr ExitKeepProps
+        nop
+        nop
+        nop
         jsr SetWorldColors
         jsr UpdateSound
         jmp GameBankReturn
@@ -1956,10 +1957,25 @@ XXIVGuardRearm:
         jmp H9RearmSound
 XXIVGuardDone:
         rts
+        ORG $FFD2
+ExitFinish:
+        lda #0
+        sta HaloFrames
+        sta HaloRadius
+        jmp NextStage
         ORG $FFE0
 KnockBankReturn:
         lda $FFF6
         jmp Knockback       ; entry fetched here after bank0 switch
+        ORG $FFE6
+ExitKeepProps:
+        lda StagePause
+        and #2
+        sta OrbMask
+        lda #0
+        sta HaloFrames
+        sta HaloRadius
+        rts
         ORG $FFFC
         dc.w GameBankReset
         dc.w GameBankReset

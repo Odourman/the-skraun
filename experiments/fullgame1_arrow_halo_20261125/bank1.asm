@@ -355,7 +355,7 @@ HudPF2Low:
 
         ORG $F6BB
 HudEntryFromGraphics:
-        jmp HudPrepare
+        jmp StageExitHud
         ORG $F6C0
 HudExitToGraphics:
         lda $FFF9
@@ -712,19 +712,18 @@ ModeResultOrHUD:
         bit $9F
         bmi TitleHUD
         jmp ResultPrepare
-; Title-only HUD: original arena, timing, actor art and colors are unchanged.
 TitleHUD:
         lda #$0E
         sta $08
         lda #0
         sta $0A
         ldx #0
-        ldy #5
+        ldy #21
         lda $86
         and #$20
         beq TitleHudRange
-        ldx #5
-        ldy #10
+        ldx #21
+        ldy #42
 TitleHudRange:
         sty $94
 TitleHudLine:
@@ -744,8 +743,6 @@ TitleHudLine:
         sta $0E
         lda TitleHUD5,x
         sta $0F
-        lsr $83
-        bcs TitleHudLine
         inx
         cpx $94
         bne TitleHudLine
@@ -754,23 +751,95 @@ TitleHudLine:
         sta $0D
         sta $0E
         sta $0F
+        sta $83    ; original title consumed its private HUD row-repeat mask
         lda $AA
         and #1
         ora #$20
         sta $0A
+        ldx #170          ; 14 extra menu lines replace only blank arena top margin
         jmp HudExitToGraphics
+        ORG $FD00
 TitleHUD0:
-        dc.b 112,16,16,16,112,224,32,96,32,224
+        dc.b $40,$40,$C0,$C0,$C0,$C0,$C0,$C0,$40,$40,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$40,$40,$C0,$C0,$C0,$C0,$C0,$C0,$40,$40
 TitleHUD1:
-        dc.b 132,138,142,138,234,86,85,38,84,84
+        dc.b $0E,$0E,$08,$08,$88,$88,$08,$08,$0E,$0E,$00,$0E,$0E,$08,$08,$0C,$0C,$08,$08,$0E,$0E,$0E,$0E,$08,$08,$08,$08,$08,$08,$0E,$0E,$00,$0E,$0E,$08,$08,$8C,$8C,$08,$08,$0E,$0E
 TitleHUD2:
-        dc.b 119,17,119,68,119,110,162,102,162,174
+        dc.b $21,$21,$51,$51,$71,$71,$51,$51,$57,$57,$00,$35,$35,$55,$55,$32,$32,$15,$15,$15,$15,$21,$21,$51,$51,$71,$71,$51,$51,$57,$57,$00,$35,$35,$55,$55,$32,$32,$15,$15,$15,$15
 TitleHUD3:
-        dc.b 208,80,80,80,208,224,64,64,64,64
+        dc.b $70,$70,$10,$10,$70,$70,$40,$40,$70,$70,$00,$70,$70,$10,$10,$30,$30,$10,$10,$70,$70,$70,$70,$10,$10,$70,$70,$40,$40,$70,$70,$00,$70,$70,$10,$10,$30,$30,$10,$10,$70,$70
 TitleHUD4:
-        dc.b 157,17,25,17,145,58,34,50,34,34
+        dc.b $EE,$EE,$84,$84,$E4,$E4,$24,$24,$EE,$EE,$00,$CE,$CE,$A4,$A4,$C4,$C4,$A4,$A4,$A4,$A4,$EE,$EE,$84,$84,$E4,$E4,$24,$24,$EE,$EE,$00,$CE,$CE,$A4,$A4,$C4,$C4,$A4,$A4,$A4,$A4
 TitleHUD5:
-        dc.b 230,42,102,42,234,115,21,51,21,117
+        dc.b $07,$07,$01,$01,$01,$01,$01,$01,$07,$07,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$07,$07,$01,$01,$01,$01,$01,$01,$07,$07,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
+; Runs in the existing HUD bank visit, before the graphics bank positions P0.
+; During StagePause ArrowX is dead; it carries the pre-shifted P0 GRP mask.
+; 4-clock aligned interior steps give pixel-exact size-1/2/4 edge clipping.
+StageExitHud:
+        bit $BE
+        bmi StageExitRun
+        jmp HudPrepare
+StageExitRun:
+        lda $9C
+        ora $BE
+        sta $BE     ; retain the actual orb state in the exit's spare bit 1
+        lda #0
+        sta $9C     ; no pickup along a forced path; bank 2 restores display state this frame
+        ldx $82
+        lda $80
+        clc
+        adc #4
+        and #$FC
+        cmp ExitEndX,x
+        bcc ExitPositionReady
+        lda ExitEndX,x
+        ldy #$C0
+        sty $BE
+ExitPositionReady:
+        sta $80
+        eor #$FF
+        sec
+        adc ExitEndX,x
+        cpx #1
+        beq ExitSampleColumns
+        lsr
+        cpx #2
+        beq ExitSampleColumns
+        lsr
+ExitSampleColumns:
+        cmp #8
+        bcc ExitMaskIndex
+        lda #8
+ExitMaskIndex:
+        tay
+        lda ExitPixelMasks,y
+        sta $B8
+        lda #0
+        sta $8E  ; facing right, no joystick reaches motion
+        sta $9E  ; render the body, even if a stale diagnostic halo was armed
+        sta $A3  ; retired projectile cannot overlap the exit sprites
+        sta $A4
+        txa
+        asl
+        tax
+        lda $8D
+        and #8
+        beq ExitGaitA
+        inx
+ExitGaitA:
+        lda ExitGaitLo,x
+        sta $8B
+        lda ExitGaitHi,x
+        sta $8C
+        jmp HudPrepare
+ExitEndX:
+        dc.b 160,164,168,176
+ExitPixelMasks:
+        dc.b $00,$80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
+; Exact existing bank 3 right-facing A and B sprite addresses.
+ExitGaitLo:
+        dc.b 0,0,$72,$7E,$00,$14,$00,$1E
+ExitGaitHi:
+        dc.b 0,0,$F5,$F5,$F6,$F6,$F7,$F7
         ORG $FFE8
 ColdGateway:
         nop
