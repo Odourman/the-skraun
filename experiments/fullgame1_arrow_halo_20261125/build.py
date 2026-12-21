@@ -8,8 +8,8 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "arrow_halo_romdev4"
 OUT.mkdir(parents=True, exist_ok=True)
-EXPECTED = "58d004ed52a278a4e11688544ae7242fee435b006ed4052017c048f2fdfe8268" # Boss sword extension developer playtest
-FROZEN_BASE = "3ada3869053281a5549cf70160637465d849de98"
+EXPECTED = "c70d5c9a6221d911558433dead4b81f89a37494214cdfe50acb9a7911670875a" # Boss Knight Tactical AI I playtest
+FROZEN_BASE = "0166d5464d1f6296d435ac53ff9288ca2ce782f2"
 # Pixel masks in bank1 must stay byte-for-byte identical to P0's displayed art.
 import re
 p0_src = (HERE / "bank3.asm").read_text()

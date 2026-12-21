@@ -386,7 +386,7 @@ KnightChase:
         bne FastPursuit
         lda IXAxisCadence,y
         beq KnightReturn
-        jmp KnightMoveStart
+        jmp KnightMoveEntry
 FastPursuit:
         jmp ExpertChase
         ds $F219-*,0
@@ -808,6 +808,9 @@ LabInitFinish:
         jsr InstallWorldMap
         jsr ChooseP1
         jmp ApplyWorldHP
+        ORG $F4C2
+BossPlanEnter:
+        bit $FFF7            ; continuation in bank1 at F4C5, no push
         ORG $F4C5
 ; Stage 1-2 forest, 3-4 mountain, 5-6 dream, 7-8 night.
 ; This gap follows the HEALTH cycle-compensated init routine.
@@ -1156,6 +1159,9 @@ XVIContactEnter:
         lda $FFF8
 RangerGapSlow:
         jmp RangerLaneSlow
+        ORG $F6F4
+BossPlanDone:
+        jmp KnightMovementCheck ; X=0, original wall rejection and gait
         ORG $F6F7
 XVIContactReturn:
         rts
@@ -1943,7 +1949,7 @@ DoubleChase:
         beq DoubleAllowed
         jmp HaloDoubleGuard
 DoubleAllowed:
-        jsr KnightMoveStart
+        jsr KnightMoveEntry
         jsr KnightInRange
         beq SingleChase
 FastDone:
@@ -1951,7 +1957,7 @@ FastDone:
 ProjectileChase:
         bit RAlive           ; same 15 clocks to KnightMoveStart as MAIN
 SingleChase:
-        jmp KnightMoveStart
+        jmp KnightMoveEntry
 ModeEntry:
         lda $86
         and #$20
@@ -2000,6 +2006,13 @@ XVIIIPhaseSelect:
         jmp XVIIIPhaseGeometry
 XVIIIRegular:
         jmp ASRoundRobin
+        ORG $FC38
+KnightMoveEntry:
+        bit $F3
+        bmi TacticalEntry
+        jmp KnightMoveStart
+TacticalEntry:
+        jmp BossPlanEnter
         ORG $FC42
 InitializeAim:
         ; Bresenham ratio measured at release, never read the target again.

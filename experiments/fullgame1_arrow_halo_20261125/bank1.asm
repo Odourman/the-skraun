@@ -216,6 +216,70 @@ AudioMelody:
         dc.b 12,12,12,12,12,12,15,15,15,15,15,19,19,19,19,19
 HumVolume:
         dc.b 0,4,7,10
+        ORG $F299
+BossFlank:
+        ; The same side of the player's Y axis is held during an arc.
+        ; Select inward near the arena boundaries. A cast can prompt a
+        ; finite wider sidestep; the next phase still commits to pursuit.
+        lda $81
+        cmp #54
+        bcc BossFlankDown
+        cmp #132
+        bcs BossFlankUp
+        cmp $D1
+        bcc BossFlankDown
+BossFlankUp:
+        sec
+        sbc #17
+        ldy $A0
+        beq BossFlankY
+        sbc #7
+        bcs BossFlankY
+BossFlankDown:
+        clc
+        adc #17
+        ldy $A0
+        beq BossFlankY
+        adc #7
+BossFlankY:
+        sta $EB
+        jmp BossMotion
+BossPlanChoices:
+        ; A player can stand closer to the top/bottom edge than the boss.
+        ; Do not stare at the wall. Alternate two legal approach points
+        ; while still permitting the original guard/strike test every tick.
+        lda $81
+        cmp #29
+        bcc BossEdgeWatch
+        cmp #159
+        bcs BossEdgeWatch
+        jmp BossLaneChoices
+BossEdgeWatch:
+        lda $8D
+        and #$20
+        beq BossWatchPress
+        lda $81
+        bne BossWatchStore
+BossWatchPress:
+        lda #88
+BossWatchStore:
+        sta $EB
+        lda $80
+        cmp #72
+        bcc BossWatchLeft
+        cmp #89
+        bcs BossWatchRight
+        lda $8D
+        and #$40
+        beq BossWatchLeft
+BossWatchRight:
+        lda #92
+        bne BossWatchX
+BossWatchLeft:
+        lda #68
+BossWatchX:
+        sta $E8
+        jmp BossMotion
         ORG $F300
         MAC HudCombineRow
         lda {1} + {3} * 10,x
@@ -260,6 +324,31 @@ HudScore:
         HudCombineRow HudPF2High,HudPF2Low,4,$9B
         jmp PrepareHaloColor
 
+        ORG $F372
+BossLead:
+        ; A 16-frame sample-and-hold does not inspect joystick input.
+        lda $8D
+        and #$0F
+        bne LeadReady
+        ldy #0
+        lda $D7
+        beq LeadRemember
+        lda $80
+        cmp $D7
+        beq LeadRemember
+        ldy #8
+        bcs LeadRemember
+        ldy #$F8
+LeadRemember:
+        sty $D8
+        lda $80
+        sta $D7
+LeadReady:
+        lda $E8
+        clc
+        adc $D8             ; player stays x>=8 and x<=153: no wrap
+        sta $E8
+        jmp BossMotion
         ORG $F400
 PrepareHaloColor:
         lda #0
@@ -327,6 +416,28 @@ HudFire:
         sta $9B
         jmp PrepareHaloColor
 
+        ORG $F4C5
+BossPlan:
+        ; The stock Expert path can call twice after a costly halo query.
+        ; On a tight deadline drop the extra move, not the physical timer.
+        bit $0285
+        bmi BossBudgetLow
+        lda $0284
+        cmp #16
+        bcc BossBudgetLow
+        cmp #35
+        bcs BossBudgetLow
+        lda $D0
+        sta $E9              ; same old X/Y as the stock slide resolver
+        lda $D1
+        sta $EA
+        lda $80
+        sta $E8              ; candidate target X
+        lda $81
+        sta $EB              ; candidate target Y until the return to bank0
+        jmp BossPlanChoices
+BossBudgetLow:
+        jmp BossBudgetReturn
         ORG $F500
 ; Five rows per table. Each row is indexed by BCD digit 0 through 9.
 ; Preserve the original score font and the TIA's opposite PF bit orders.
@@ -505,6 +616,9 @@ AudioEntryTrampoline:
 AudioBankReturn:
         lda $FFF8       ; bank2 next fetch $F6ED is an RTS
 
+        ORG $F6F1
+BossPlanReturn:
+        bit $FFF6
         ORG $F6FE
         jmp ModeResultOrHUD
         ORG $F701
@@ -816,6 +930,9 @@ ResultDigitsLine:
         sta $0E
         sta $0F
         rts
+        ORG $F9A3
+BossBudgetReturn:
+        bit $FFF6            ; $F9A6 in bank0 is the established AwardDone RTS
         ORG $FA00
 ResultS0:
         dc.b $C0,$40,$40,$40,$C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
@@ -896,6 +1013,75 @@ TitleHudLine:
         sta $0A
         ldx #170          ; 14 extra menu lines replace only blank arena top margin
         jmp HudExitToGraphics
+        ORG $FC64
+BossLaneChoices:
+        ; When crossing a top/bottom band, seek the centre of its opening
+        ; before turning towards a player behind a wall.
+        lda $D1
+        sec
+        sbc #8
+        cmp $C3
+        bcc BossTryMid
+        adc #15
+        cmp $CA
+        bcs BossTryMid
+        lda $81
+        cmp $C3
+        bcc BossLane
+        cmp $CA
+        bcs BossLane
+BossTryMid:
+        lda $D0
+        sec
+        sbc $80
+        clc
+        adc #41
+        cmp #83
+        bcs BossMotion
+        lda $8D
+        eor $F1
+        and #$60
+        cmp #$40
+        beq BossLeadStub
+        cmp #$20
+        bne BossMotion
+        jmp BossFlank
+BossLane:
+        lda #80
+        sta $E8
+        jmp BossMotion
+BossLeadStub:
+        jmp BossLead
+BossMotion:
+        lda $D0
+        cmp $E8
+        beq BossMoveY
+        bcc BossMoveRight
+        cmp #24
+        bcc BossMoveY
+        dec $D0
+        bne BossMoveY
+BossMoveRight:
+        cmp #143
+        bcs BossMoveY
+        inc $D0
+BossMoveY:
+        lda $EB
+        cmp $D1
+        beq BossLeave
+        bcs BossMoveDown
+        lda $D1
+        cmp #34
+        bcc BossLeave
+        dec $D1
+        bne BossLeave
+BossMoveDown:
+        lda $D1
+        cmp #155
+        bcs BossLeave
+        inc $D1
+BossLeave:
+        jmp BossPlanReturn
         ORG $FD00
 TitleHUD0:
         dc.b $40,$40,$C0,$C0,$C0,$C0,$C0,$C0,$40,$40,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00,$40,$40,$C0,$C0,$C0,$C0,$C0,$C0,$40,$40
