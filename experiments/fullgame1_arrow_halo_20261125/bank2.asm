@@ -238,9 +238,7 @@ GameStarted:
 GamePauseOnly:
         ; Restore the orb's visual state without a pickup; FIRE latch still follows the physical button.
         jsr ExitKeepProps
-        nop
-        nop
-        nop
+        jsr EntryReturn
         jsr SetWorldColors
         jsr UpdateSound
         jmp GameBankReturn
@@ -411,10 +409,10 @@ SetNewStage:
         sta ArrowDX
         sta ArrowDY
         sta KnightDir
+        lda #$A0
         sta StagePause
         lda #2
         sta OrbMask
-        lda #1
         lda #125
         sta KnightX
         lda #80
@@ -973,6 +971,11 @@ GameBankEnter:
         ORG $F690
 GameBankReturn:
         lda $FFF9
+        rts
+EntryRelease:
+        lda #0
+        sta StagePause
+        sta ArrowX
         rts
         ORG $F6A0
 GameBankReset:
@@ -1952,6 +1955,18 @@ XXIVGuard3:
         lda ArrowDX
         bne XXIVGuard3     ; guarded by real RIOT time, not an arbitrary step count
         jmp XXIVGuardDone
+
+; Release in overscan after the centred frame. Exit may also cross X80.
+EntryReturn:
+        lda StagePause
+        cmp #$A2
+        bne EntryHold
+        lda PlayerX
+        cmp #80
+        bne EntryHold
+        jmp EntryRelease
+EntryHold:
+        rts
         ds $FFCE-*,0
 XXIVGuardRearm:
         jmp H9RearmSound
