@@ -274,25 +274,29 @@ ClearActorRAM:
         sta $E8,x
         dex
         bpl ClearActorRAM
-        lda #3
-        sta K1Alive
         ldx #0
         jsr SpawnKnight
+        lda KillsNeed
+        cmp #1
+        beq InitBoss
         ldx #7
         jsr SpawnKnight
         lda #3
+        sta K1Alive
         sta K2Alive
-        lda $B6                 ; stage setup's remaining knight quota
-        sta Reserves
-        lda $B7                 ; pack future Rangers into the high nibble
+        lda $B7
         asl
         asl
         asl
         asl
-        ora Reserves
+        ora $B6
         sta Reserves
         lda #0
-        sta NextSlot
+        jmp XXIVInit
+InitBoss:
+        lda $B6
+        sta K1Alive
+        lda #0
         jmp XXIVInit
 
 Knight1Tick:
@@ -812,37 +816,27 @@ LabInitFinish:
 ; Stage 1-2 forest, 3-4 mountain, 5-6 dream, 7-8 night.
 ; This gap follows the HEALTH cycle-compensated init routine.
 ApplyWorldHP:
-        ldx Stage
-        dex
-        txa
-        lsr
-        sta ScratchMin
-        asl
-        clc
-        adc ScratchMin
-        tax
-        lda StageDir
-        and #$60
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        clc
-        adc #0
-        tay
-        txa
-        clc
-        adc TierOffset,y
-        tax
-        lda KnightHealth,x
+        lda KillsNeed
+        cmp #1
+        beq ApplyHPDone
+        jsr WorldHP
         sta K1Alive
         sta K2Alive
+ApplyHPDone:
         jmp AuxiliaryReturn
-TierOffset:
-        dc.b 0,1,2
-KnightHealth:
-        dc.b 2,3,4,3,4,5,3,4,5,4,5,6
+WorldHP:
+        lda StageDir
+        and #$60
+        asl
+        rol
+        rol
+        rol
+        ldx Stage
+        clc
+        adc StageBaseHP,x
+        rts
+StageBaseHP:
+        dc.b 0,2,2,3,3,3,3,4,4
         ORG $F500
 ; Forward blade and inflated player body overlap. The 8-clock P1
 ; strike mask extends only a few clocks beyond the centre of the knight.
@@ -1338,31 +1332,8 @@ ReservePoint:
         eor #$FF
         and AttackState
         sta AttackState
-        ldy Stage
-        dey
-        tya
-        lsr
-        sta ScratchMin
-        asl
-        clc
-        adc ScratchMin
-        tax
-        lda StageDir
-        and #$60
-        lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        tay
-        txa
-        clc
-        adc TierOffset,y
-        tax
-        lda KnightHealth,x
-        tay
+        jsr WorldHP
         ldx ScratchMax
-        tya
         sta K1Alive,x
         lda Reserves
         sec

@@ -39,6 +39,7 @@ ArrowError= $B2     ; projectile error accumulator
 Invulnerable= $B3
 StageKills  = $B4
 KillsNeed   = $B5
+BossRun     = $F1  ; low 3: visit within group; high 5: capped encounter count
 ArrowDX     = $A3      ; unused old CheckDX byte, 0 or +/-1
 ArrowDY     = $A4      ; unused old CheckDY byte, 0 or +/-1
 KnightDir   = $A5      ; unused old HaloVisualMask storage, 0 right/8 left
@@ -277,6 +278,7 @@ InitializeGame:
         sta ScoreLo
         sta ScoreHi
         sta ScoreTop
+        sta BossRun
         sta StageKills
         sta EnemyRowPtr
         sta EnemyRowPtr+1
@@ -329,43 +331,48 @@ SetWaveTarget:
         ; Build total kill quota and stage-start reserve counts. B6/B7 are
         ; temporary until ActorInitialize copies them; LabInitFinish restores
         ; the visible-kernel pointer before rendering resumes.
-        ldx Stage
-        dex
-        lda WaveKnightBase,x
-        sec
-        sbc #2
-        sta $B6
-        lda WaveRangerBase,x
-        nop
-        nop
-        nop
-        sta $B7
-        lda StageDir
-        and #$60
+        inc BossRun
+        lda BossRun
+        and #7
+        cmp #5
+        bne RegularWave
+        lda BossRun
+        cmp #$E0
+        and #$F8
+        bcs BossCountReady
+        adc #8
+BossCountReady:
+        sta BossRun
         lsr
-        lsr
-        lsr
-        lsr
-        lsr
-        tay
-        lda WaveKnightTier,y
-        clc
-        adc $B6
-        sta $B6
-        lda WaveRangerTier,y
-        clc
-        adc $B7
-        sta $B7
-        lda WaveTotal,x
-        sta KillsNeed
-        lda WaveTierBonus,y
-        clc
-        adc KillsNeed
+        adc #8                 ; bit 0 known clear: 12 on visit 5, cap 120
+        sta $B6                ; boss HP in existing stage-init mailbox
+        lda #1
         sta KillsNeed
         rts
-WaveTotal:     dc.b 5,6,7,9,10,11,13,15
-WaveTierBonus: dc.b 0,3,6
-WaveKnightBase: dc.b 4,5,6,7,8,9,10,12
+RegularWave:
+        ldx Stage
+        dex
+        lda StageDir
+        and #$60
+        asl
+        rol
+        rol
+        rol
+        tay
+        lda WaveKnightBase,x
+        clc
+        adc WaveKnightTier,y
+        sta $B6
+        lda WaveRangerBase,x
+        clc
+        adc WaveRangerTier,y
+        sta $B7
+        sec
+        adc $B6
+        adc #1
+        sta KillsNeed
+        rts
+WaveKnightBase: dc.b 2,3,4,5,6,7,8,10
 WaveRangerBase: dc.b 1,1,1,2,2,2,3,3
 WaveKnightTier: dc.b 0,2,4
 WaveRangerTier: dc.b 0,1,2

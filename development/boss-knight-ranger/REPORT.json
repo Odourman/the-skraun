@@ -1,0 +1,32 @@
+{
+  "classic": {
+    "frames_per_rom": 18000,
+    "exact_ram_all_frames": true,
+    "exact_pcm_file": true,
+    "pixel_changed_frames_by_pose": {
+      "neutral-left": 708,
+      "other": 2265,
+      "neutral-right": 534,
+      "draw-left": 301,
+      "draw-right": 173,
+      "release-right": 70,
+      "release-left": 96
+    },
+    "audio_sha256": "c3195fdc354b8eec5a0d38b7d187ccee628be7824c223dd669066f4589cff784"
+  },
+  "expert": {
+    "frames_per_rom": 18018,
+    "exact_ram_all_frames": true,
+    "exact_pcm_file": true,
+    "pixel_changed_frames_by_pose": {
+      "neutral-right": 610,
+      "draw-right": 245,
+      "release-right": 87,
+      "neutral-left": 633,
+      "draw-left": 329,
+      "release-left": 125,
+      "other": 466
+    },
+    "audio_sha256": "9593c18424a003021a803ac58351afa28e095bb5e209df90825d05a608d72213"
+  }
+}

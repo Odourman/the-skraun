@@ -201,7 +201,7 @@ PhaseGood:
 MotionSkipDead:
         jsr UpdateScale
         jsr UpdateGait
-        jsr SelectEnemyArtImpl ; offscreen identity/pose, never after GRP1 beam deadline
+        jsr BossArtOrEnemy ; offscreen identity/pose, never after GRP1 beam deadline
         jsr HudBankEnter    ; prepare current score and lives after motion
 HaloPointerReady:
         ldx Level
@@ -1168,11 +1168,11 @@ K1WarningBytes:
 K1StrikeBytes:
         dc.b $4C,$64,$24,$34,$5C,$DC,$DF,$DF,$DC,$FC,$7C,$38,$7C,$44,$7C,$38,$00
 R1NeutralBytes:
-        dc.b $CC,$48,$50,$32,$31,$75,$7D,$71,$72,$70,$70,$30,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
+        dc.b $CC,$48,$50,$32,$34,$72,$79,$71,$71,$72,$74,$30,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
 R1DrawBytes:
-        dc.b $CC,$48,$48,$28,$32,$75,$79,$7F,$79,$75,$71,$32,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
+        dc.b $CC,$48,$48,$28,$34,$76,$7D,$7F,$7D,$76,$74,$32,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
 R1ReleaseBytes:
-        dc.b $CC,$48,$48,$28,$32,$71,$71,$7F,$71,$71,$71,$32,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
+        dc.b $CC,$48,$48,$28,$34,$72,$73,$7F,$73,$72,$74,$32,$70,$50,$78,$38,0  ; 17th zero = out-of-16-row lookup
 K1WalkBBytes:
         dc.b $68,$2C,$25,$35,$5D,$DF,$DE,$DE,$DE,$FC,$7C,$38,$7C,$44,$7C,$38,$00
         ORG $F820
@@ -1574,7 +1574,36 @@ SwitchSetColor:
 SwitchTint:
         sta COLUP1
         jmp PairSecondP0
-        ORG $FF01
+        ORG $FF00
+BossArtOrEnemy:
+        ldx KillsNeed
+        dex
+        bne BossArtNormal
+        jsr SelectEnemyArtImpl
+        lda #$25
+        sta NUSIZ1
+        txa
+        cmp #4
+        bcs BossArtDone
+        asl
+        asl
+        asl
+        asl
+        adc #<BossArt
+        sta EnemyRowPtr
+        lda #>BossArt
+        sta EnemyRowPtr+1
+BossArtDone:
+        rts
+BossArtNormal:
+        jmp SelectEnemyArtImpl
+; Bottom-up: boot gait A, warning, strike and gait B. The heavy body
+; stays around the actor centre; only the struck blade projects forward.
+BossArt:
+        dc.b $2C,$34,$3C,$3C,$7E,$7E,$7E,$7E,$7E,$3C,$3C,$3C,$3C,$3C,$18,$18
+        dc.b $24,$24,$3C,$3C,$7E,$7E,$7E,$7E,$7E,$3F,$3D,$3D,$3C,$3C,$18,$18
+        dc.b $24,$24,$3C,$3C,$7E,$7E,$7F,$7F,$7E,$3C,$3C,$3C,$3C,$3C,$18,$18
+        dc.b $34,$2C,$3C,$3C,$7E,$7E,$7E,$7E,$7E,$3C,$3C,$3C,$3C,$3C,$18,$18
         ds $FF61-*,0
 ; Entry is on the second physical row, after ENAM1 and after delayed
 ; GRP1 is known empty. NextDelay is precomputed in the VBLANK planner.
