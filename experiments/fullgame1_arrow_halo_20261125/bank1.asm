@@ -403,7 +403,7 @@ WiderHaloRight:
 UseBossAnchor:
         lda $D0
 StoreBossHaloX:
-        sta $F4          ; expand approved core by two clocks on each side, no Y change
+        sta $F4          ; expand the horizontal magic core by eight clocks, no Y change
         lda #$27
         sta $05
         ldx #0
@@ -446,7 +446,7 @@ BossArtDone:
         sbc #13
         tax
         lda $B6
-        cmp #$38          ; left strike starts the last interleaved block
+        cmp #$40          ; left strike starts the last interleaved block
         bne StoreBossX
         lda $B7
         cmp #$FF
@@ -467,7 +467,7 @@ StoreReach:
         sty $F3
         sta $F2
         jmp StageExitHud
-BossPoseOffsets: dc.b $00,$01,$1C,$1D,$38,$39
+BossPoseOffsets: dc.b $00,$01,$20,$21,$40,$41
 BossImpact:
         lda #$0E          ; distinct even if a wall blocks the physical displacement
         sta $07

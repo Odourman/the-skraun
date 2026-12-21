@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "arrow_halo_romdev4"
 OUT.mkdir(parents=True, exist_ok=True)
-EXPECTED = "04e2dfb8ea1e91e608fe011e317dff38da4f5749b38885bc353737e853fd3f80" # boss and Ranger developer playtest candidate
+EXPECTED = "fc3c6e25bfe0d33b51c51e7e37bb13d4f2f63e15058444b1b514db616c158146" # MAIN XI developer playtest candidate
 FROZEN_BASE = "3ada3869053281a5549cf70160637465d849de98"
 # Pixel masks in bank1 must stay byte-for-byte identical to P0's displayed art.
 import re
@@ -34,6 +34,8 @@ for n in range(4):
         raise RuntimeError(f"real DASM bank{n} failed: "+result.stdout+result.stderr)
     b=binary.read_bytes()
     if len(b)!=4096:raise ValueError(f"F6 bank{n} actual len {len(b)}, not 4096")
+    if n==3 and (b[0xd85],b[0xe81]) != (16,32):
+        raise ValueError("MAIN XI shared P1 heights must stay 16/32 at FD85/FE81")
     parts.append(b)
     nonfill=sum(v!=0 for v in b)
     usage.append({"bank":n,"size":len(b),"nonzero_bytes":nonfill,"sha256":hashlib.sha256(b).hexdigest()})

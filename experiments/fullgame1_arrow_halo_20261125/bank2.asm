@@ -721,7 +721,7 @@ RepeatRects:
 XXGeoMasks:
         dc.b $7F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F,$0F,$8F,$87,$87,$87,$C7,$C3,$C3,$C3,$E3,$E1,$E1,$E1,$F1,$F0,$F0,$F0,$F8,$F8,$F8,$F8,$FC,$FC,$FC,$FC,$FE,$FE,$FE,$FE
 KnockSteps:
-        dc.b $88,$8A,$8C,$8C,$90,$94,$88,$8A,$8C,$88,$88
+        dc.b $88,$8A,$8A,$8C,$90,$94,$88,$8A,$8C,$88,$88
         ORG $F480
 ; XVI-A: former bank3 F8E1 code moved off the arrow table guard.
 ; All uses are VBLANK before P1 planner changes KnightX ($AF).

@@ -2549,11 +2549,11 @@ KnightRestByLevel: dc.b 0,10,7,5
 KnightAttackBit: dc.b 1 ; only index 0 and 7 are read (K1/K2).
 BossExtendLowerBand:
         lda $CB
-        adc #12         ; Carry clear from the previous BCC.
-        bne BossStoreLower  ; 156..164 plus at most 12: never zero.
+        adc #16         ; Carry clear from the previous BCC.
+        bne BossStoreLower  ; 156..164 plus 16: never zero.
         dc.b 2               ; index 7, K2's hit bit, at $FFD9.
 BossExtendBandBottom:
-        adc #12          ; Carry clear from the terminating wall loop subtraction.
+        adc #16          ; Carry clear from the terminating wall loop subtraction.
         sta $C3
         bcc BossExtendLowerBand
         ORG $FFE0

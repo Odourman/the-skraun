@@ -1425,8 +1425,9 @@ ExtraTint:
         dc.b $26,$26,$26,$26
         ORG $FE00
 NewHaloSetup:
-        jsr BossRenderHeight  ; boss height, original ordinary limit
-        nop
+        ldx $F3
+        lda $FD85,x       ; $F3=0: $FD85=16; $F3=$FC: $FE81=32.
+        sta HaloRowPtr+1     ; Built ROM asserts both shared constants.
         lda KnightX
         sta ArrowRowPtr        ; scratch until PositionP1 returns
         lda #$FF
@@ -1453,9 +1454,6 @@ NewHaloSetup:
         lda AuraSize,x
         sta NUSIZ0
         ; XVII: bank1 sets cast luminance from actual hit tags before raster.
-        nop
-        nop
-        nop
         nop
         lda AuraLo,x
         sta GfxPtr
@@ -1580,25 +1578,16 @@ SwitchTint:
 ; MAIN XI: two boss poses interleaved per block. P1 selects odd raster indices.
 BossArt:
         dc.b $00,$2C,$24,$3C,$3C,$3C,$3C,$7E,$7E,$76,$76,$42
-        dc.b $42,$76,$76,$76,$76,$7E,$7F,$3C,$3D,$24,$25,$3C
-        dc.b $3C,$3C,$3C,$18,$18
+        dc.b $42,$76,$76,$76,$76,$76,$76,$7E,$7F,$3C,$3D,$24
+        dc.b $25,$24,$25,$3C,$3C,$3C,$3C,$18,$18
 BossArtBlock1 = *-1
         dc.b $24,$34,$3C,$3C,$3C,$3C,$7F,$7E,$76,$76,$42,$42
-        dc.b $76,$76,$76,$76,$7E,$7E,$3C,$3C,$24,$24,$3C,$3C
-        dc.b $3C,$3C,$18,$18
+        dc.b $76,$76,$76,$76,$76,$76,$7E,$7E,$3C,$3C,$24,$24
+        dc.b $24,$24,$3C,$3C,$3C,$3C,$18,$18
 BossArtBlock2 = *-1
         dc.b $28,$66,$38,$66,$38,$3C,$7F,$76,$68,$42,$48,$76
-        dc.b $68,$3C,$68,$24,$78,$3C,$38,$18,$28,$00,$38,$00
-        dc.b $38,$00,$30,$00
-BossRenderHeight:
-        lda #16
-        ldx EnemyRowPtr+1
-        inx
-        bne BossStoreHeight
-        lda #28
-BossStoreHeight:
-        sta HaloRowPtr+1
-        rts
+        dc.b $68,$3C,$68,$24,$68,$3C,$78,$18,$38,$00,$28,$00
+        dc.b $28,$00,$38,$00,$38,$00,$30,$00
         ds $FF61-*,0
 ; Entry is on the second physical row, after ENAM1 and after delayed
 ; GRP1 is known empty. NextDelay is precomputed in the VBLANK planner.
