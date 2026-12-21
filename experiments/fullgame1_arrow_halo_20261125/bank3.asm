@@ -844,10 +844,9 @@ OrbAbsX:
 OrbAbsY:
         cmp OrbTolY,x
         bcs OrbDone
-        lda Level
-        clc
-        adc #1
-        sta TestLevel
+        ldx Level
+        inx
+        stx TestLevel
         lda PlayerX
         sta TryX
         lda PlayerY
@@ -855,6 +854,7 @@ OrbAbsY:
         jsr CandidateValid     ; real COL1 full-size collision K0
         beq OrbDone
         inc Level
+        inc $F2             ; reach snapshot must track this same-frame growth
         lda #$50          ; chime only after actual successful growth
         sta SoundFrames
         lda #0

@@ -506,7 +506,7 @@ KnightInRange:
         clc
         adc #1
 KnightAbsX:
-        ldy Level
+        ldy $F2
         cmp SwordWarnX,y
         bcs KnightOut
         lda PlayerY
@@ -627,9 +627,10 @@ DamagePlayer:
         lda #$D0
         jsr QueueSound
         lda Level
-        cmp #1
+        lsr                 ; Z only for level 1
         beq DamageLife
         dec Level
+        dec $F2
 DamageDone:
         rts
 DamageLife:
@@ -860,7 +861,7 @@ SwordLeftDelta:
         sbc PlayerX
 SwordForwardDelta:
         bcc SwordMiss
-        ldy Level
+        ldy $F2
         cmp SwordBodyX,y
         bcs SwordMiss
 SwordCheckY:
@@ -882,9 +883,9 @@ SwordMiss:
         rts
 
 SwordBodyX:
-        dc.b 0,9,13,19
+        dc.b 0,9,13,19,0,13,17,23
 SwordBodyY:
-        dc.b 0,7,10,13
+        dc.b 0,7,10,13,0,7,10,13
 SwordAdvance:
         cpx #7
         beq SwordLongStep
@@ -924,10 +925,8 @@ SwordTryAdvance:
         sta K1X,x
 SwordAdvanceDone:
         rts
-SwordWarnX:
-        dc.b 0,9,13,19
-SwordWarnY:
-        dc.b 0,7,10,13
+SwordWarnX = SwordBodyX
+SwordWarnY = SwordBodyY
 
         ORG $F580
 ; Mode high nibble 1..4 = edge, bit1 = returning, RRelease clip offset.
@@ -1377,12 +1376,6 @@ ChooseLiveP1:
         beq ChooseRanger
 ChooseK1:
         lda K1X
-        ldx KillsNeed
-        dex
-        bne ChooseK1X
-        sec
-        sbc #4              ; align doubled P1 centre with normal body centre
-ChooseK1X:
         sta KnightX
         lda K1Alive
         bmi XVIK1Snapshot

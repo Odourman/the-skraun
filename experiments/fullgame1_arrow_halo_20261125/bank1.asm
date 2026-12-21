@@ -353,9 +353,24 @@ HudPF2Low:
         dc.b $50,$20,$10,$40,$40,$40,$50,$40,$50,$40
         dc.b $70,$70,$70,$70,$40,$70,$70,$40,$70,$70
 
+ReachSnapshot:
+        lda $82          ; Level, taken after this frame's growth and before combat
+        ldx $B5          ; KillsNeed = 1 exclusively on boss visits
+        dex
+        bne StoreReach
+        ora #4
+        ldx $AF          ; render mailbox only: logical actor coordinates unchanged
+        dex
+        dex
+        dex
+        dex
+        stx $AF
+StoreReach:
+        sta $F2          ; slope/size index consumed during overscan
+        jmp StageExitHud
         ORG $F6BB
 HudEntryFromGraphics:
-        jmp StageExitHud
+        jmp ReachSnapshot
         ORG $F6C0
 HudExitToGraphics:
         lda $FFF9
