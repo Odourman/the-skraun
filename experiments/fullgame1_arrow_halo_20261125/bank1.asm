@@ -25,6 +25,7 @@ AudioCold:
         nop
         nop
         nop
+        include "boss_body_art.inc"
         ORG $F100
 AudioEngine:
         lda SoundReq
@@ -262,9 +263,10 @@ HudScore:
         ORG $F400
 PrepareHaloColor:
         lda #0
-        sta $0B
+        sta $F5          ; REFP0 is already cleared by bank3 NewHaloSetup before any visible write
         lda $9E
         beq PlayerSilver
+        jsr RangerGapCache
         lda $9F
         and #3
         bne XVIIConnectedGold
@@ -353,7 +355,31 @@ HudPF2Low:
         dc.b $50,$20,$10,$40,$40,$40,$50,$40,$50,$40
         dc.b $70,$70,$70,$70,$40,$70,$70,$40,$70,$70
 
+RangerGapCache:
+        lda $82
+        cmp #3
+        bne RangerGapReady
+        lda $E3               ; only present ordinary ranger can start an LOS check
+        and #$F1
+        cmp #1
+        bne RangerGapReady
+        lda $DF
+        cmp #55               ; all worlds have empty physical Y 52..117
+        bcc RangerGapReady    ; three rows of margin, even for one actor movement
+        cmp #115
+        bcs RangerGapReady
+        lda $81
+        cmp #55
+        bcc RangerGapReady
+        cmp #115
+        bcs RangerGapReady
+        inc $F5
+RangerGapReady:
+        rts
 ReachSnapshot:
+        ldy #0
+        lda $80
+        sta $F4          ; rendered player X for overscan halo test
         lda $82          ; Level, taken before overscan
         clc
         adc #2           ; ordinary 3..5, right boss 6..8, left strike 0..2
@@ -363,6 +389,21 @@ ReachSnapshot:
         clc
         adc #3
         pha
+        lda $80
+        cmp $D0
+        bcc WiderHaloRight
+        sbc #2
+        cmp $D0
+        bcs StoreBossHaloX
+        bcc UseBossAnchor
+WiderHaloRight:
+        adc #2
+        cmp $D0
+        bcc StoreBossHaloX
+UseBossAnchor:
+        lda $D0
+StoreBossHaloX:
+        sta $F4          ; expand approved core by two clocks on each side, no Y change
         lda #$25
         sta $05
         ldx #0
@@ -414,7 +455,13 @@ BossArtDone:
 StoreBossX:
         stx $AF
         pla
+        ldx $B1
+        beq BossContactReady
+        jsr BossBladeVisibleOverlap
+BossContactReady:
+        ldy #$FC
 StoreReach:
+        sty $F3
         sta $F2
         jmp StageExitHud
 BossPoseOffsets: dc.b $00,$10,$20,$30,$40
@@ -954,6 +1001,117 @@ EntrySeed:
         dc.b 0,159,154,146
 EntryEndX:
         dc.b 0,167,170,178
+BossBladeVisibleOverlap:
+        ; Before HUD overwrites $90-$94 and $E9-$EB. Actual P1 blade
+        ; rows are ceil-even(K1Y)+30,+31; P0 is bottom-up.
+        ldx $82
+        lda $80
+        sec
+        sbc BossP0Origins,x
+        sta $92
+        lda $A5
+        and #8
+        bne BossLeftInterval
+        lda $D0
+        clc
+        adc #4
+        sta $90
+        adc #5
+        bne BossIntervalEnd
+BossLeftInterval:
+        lda $D0
+        sec
+        sbc #10
+        sta $90
+        adc #5              ; carry set after subtract: x-4
+BossIntervalEnd:
+        sec
+        sbc $92
+        bcs BossBladeLoRange
+        lda #9
+        rts
+BossBladeLoRange:
+        cmp BossP0Widths,x
+        bcc BossBladeHi
+        lda BossP0Widths,x
+        sbc #1
+BossBladeHi:
+        sta $91
+        lda $90
+        sec
+        sbc $92
+        bcs BossBladeLo
+        lda #0
+BossBladeLo:
+        cmp BossP0Widths,x
+        bcs BossBladeMiss
+        dex
+        beq BossBladeLoShifted
+BossBladeLoLoop:
+        lsr
+        lsr $91
+        dex
+        bne BossBladeLoLoop
+BossBladeLoShifted:
+        tay
+        lda BladeFrom,y
+        ldy $91
+        and BladeTo,y
+        sta $94
+        ldx $82
+        lda $D1
+        clc
+        adc #1
+        and #$FE
+        sta $92
+        lda $81
+        sec
+        sbc $92
+        clc
+        adc BossP0HalfHeight,x
+        cmp BossP0Heights,x
+        bcc BossBladeRowIn
+        bne BossBladeMiss
+BossBladeRowIn:
+        sta $93
+        dex
+        txa
+        asl
+        asl
+        ora $95              ; native P0 pose chosen by UpdateGait
+        tay
+        lda BossBodyLo,y
+        sta $E9
+        lda BossBodyHi,y
+        sta $EA
+        ldx $82
+        ldy $93
+        tya
+        cmp BossP0Heights,x
+        bcs BossBladeSecond
+        lda ($E9),y
+        and $94
+        bne BossBladeHit
+BossBladeSecond:
+        dey
+        bmi BossBladeMiss
+        lda ($E9),y
+        and $94
+        beq BossBladeMiss
+BossBladeHit:
+        lda #0               ; wide gate allowed only for a pixel-confirmed strike
+        rts
+BossBladeMiss:
+        lda #9               ; no sword contact, including body-only overlaps
+        rts
+BossP0Origins: dc.b 0,7,10,18
+BossP0Widths: dc.b 0,8,16,32
+BossP0Heights: dc.b 0,12,20,30
+BossP0HalfHeight: dc.b 0,6,10,15
+BladeFrom: dc.b $FF,$7F,$3F,$1F,$0F,$07,$03,$01
+BladeTo: dc.b $80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
+BossBodyLo: dc.b <BossBody10,<BossBody11,<BossBody12,<BossBody13,<BossBody20,<BossBody21,<BossBody22,<BossBody23,<BossBody30,<BossBody31,<BossBody32,<BossBody33
+BossBodyHi: dc.b >BossBody10,>BossBody11,>BossBody12,>BossBody13,>BossBody20,>BossBody21,>BossBody22,>BossBody23,>BossBody30,>BossBody31,>BossBody32,>BossBody33
         ORG $FFE8
 ColdGateway:
         nop

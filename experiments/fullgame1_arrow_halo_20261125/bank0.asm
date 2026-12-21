@@ -77,12 +77,13 @@ AuxMode   = $EF
         ORG $F000
 ColdBoot:
         jmp ColdGateway
-        nop
-        nop
-        nop
 ; Bounded two-segment refinement of the conservative LOS (old fast path first).
 ; ScratchMin/Max = x bounds; ScratchIX/Y = y bounds. No new RAM.
 RangerLaneRefined:
+        lda $F5
+        beq RangerLaneSlow
+        jmp RangerGapBudget   ; preserve the ordinary path when there is time
+RangerLaneSlow:
         ; Exact same decision: both rounded half boxes are subsets of the
         ; whole bounding box, so a clear whole box implies clear halves.
         ; For axis-aligned shots preserve the original whole-box test.
@@ -99,7 +100,6 @@ RefineYDiff:
         cmp PlayerX
         bcs Half0XHigh
         sta ScratchMin
-        clc
         adc PlayerX
         ror
         adc #0
@@ -116,7 +116,6 @@ Half0XDone:
         cmp PlayerY
         bcs Half0YHigh
         sta ScratchIX
-        clc
         adc PlayerY
         ror
         adc #0
@@ -135,7 +134,6 @@ Half0YDone:
         cmp RX
         bcs Half1XHigh
         sta ScratchMin
-        clc
         adc RX
         ror
         adc #0
@@ -152,7 +150,6 @@ Half1XDone:
         cmp RY
         bcs Half1YHigh
         sta ScratchIX
-        clc
         adc RY
         ror
         adc #0
@@ -243,10 +240,11 @@ ActorEntry:
         beq ActorsRespawning
         cmp #3
         beq ActorsFrozen
+        asl                  ; only stage-init (1) or boss play ($FC) reaches here
+        bcc InitializeActors
+        jmp BossActorsRunning
+InitializeActors:
         jmp ActorInitialize
-        nop
-        nop
-        nop
 ActorsRespawning:
         jsr RepositionSurvivors
 ActorsFrozen:
@@ -883,7 +881,7 @@ SwordMiss:
         rts
 
 SwordBodyX:
-        dc.b 11,15,22,9,13,19,13,17,23
+        dc.b 127,127,22,9,13,19,13,17,23,0,0
 SwordAdvance:
         cpx #7
         beq SwordLongStep
@@ -1127,7 +1125,7 @@ XVIIIActorOffsets:
 AuxiliaryEntryTrampoline:
         jmp ActorEntry
 SwordBodyY:
-        dc.b 7,10,13,7,10,13,7,10,13
+        dc.b 127,127,13,7,10,13,7,10,13
         ORG $F6D0
 AuxiliaryReturn:
         lda $FFF8
@@ -1156,9 +1154,16 @@ IXGaitDone:
         ORG $F6EE
 XVIContactEnter:
         lda $FFF8
+RangerGapSlow:
+        jmp RangerLaneSlow
         ORG $F6F7
 XVIContactReturn:
         rts
+RangerGapBudget:
+        ldx $0284             ; before 2,176-cycle expiry in qualified actor paths
+        cpx #14
+        bcs RangerGapSlow
+        rts                   ; A=1 and a proven clear corridor
         ORG $F700
 
 RangerTick:
@@ -1200,7 +1205,10 @@ XXIReadyRange:
         txa
         beq XXIRangeNormal
         jmp ModeKnightStagger
-        ds 9,0
+BossTickRestore:
+        jsr Knight1Tick
+        jsr InstallWorldMap  ; always restore actual map before arrow/player/raster/ray of later frame
+        jmp ActorsFrozen
 XXIRangeNormal:
         jmp KnightInRange
 ; XVI: obsolete equal-tint copy eligibility removed.
@@ -1557,6 +1565,12 @@ BossEntryX:
         sta K1Alive
         lda #0
         jmp XXIVInit
+BossActorsRunning:
+        ldy K1Strike
+        bne BossRawTick      ; an already-visible strike ray always uses physical solids
+        jsr BossExpandWalls
+BossRawTick:
+        jmp BossTickRestore
         ds $F995-*,0
 NoExtraLife:
         inc StageKills
@@ -1597,21 +1611,47 @@ InstallWorldMap:
         sta WorldPFPtr
         lda WorldPFHi,y
         sta WorldPFPtr+1
+        ldx #0
+        ldy Stage
+        lda StageHorizEnd-1,y
+        tax
+        ldy #5
+BossDecodeX:
+        lda WorldHoriz,x
+        sta $C0,y
+        sta $C8,y
+        dex
         dey
+        cpy #3
+        bne BossDecodeXNext
+        ldy #1
+BossDecodeXNext:
+        cpy #$FF
+        bne BossDecodeX
+        ldy Stage
+        cpy #5
+        bne BossDecodeYStart
+        lda #$70
+        sta $CC
+BossDecodeYStart:
         tya
         asl
         asl
-        asl
-        asl
         tax
-        ldy #0
-CopyStageSolids:
-        lda WorldRects,x
+        dex
+        ldy #$0B
+BossDecodeY:
+        lda WorldVert,x
         sta $C0,y
-        inx
-        iny
-        cpy #16
-        bcc CopyStageSolids
+        sta $C4,y
+        dex
+        dey
+        cpy #9
+        bne BossDecodeYNext
+        ldy #3
+BossDecodeYNext:
+        cpy #2
+        bcs BossDecodeY
         lda #0
         sta WorldShift
         rts
@@ -1619,15 +1659,39 @@ WorldPFLo:
         dc.b $00,$00,$60,$C0,$20,$80,$E0,$40,$A0
 WorldPFHi:
         dc.b $FA,$FA,$FA,$FA,$FB,$FB,$FB,$FC,$FC
-WorldRects:
-        dc.b $10,$30,$06,$30,$70,$90,$06,$30,$10,$30,$78,$A4,$70,$90,$78,$A4 ; Revision 3 stage 1, internal Y = arena Y - 9
-        dc.b $14,$2C,$08,$34,$68,$80,$08,$34,$14,$2C,$76,$A0,$68,$80,$76,$A0 ; Stage 2 collision edge aligned to the visible inner tree trunks
-        dc.b $10,$30,$0A,$2C,$70,$90,$0A,$2C,$10,$30,$7E,$9E,$70,$90,$7E,$9E ; Revision 3 stage 3, internal Y = arena Y - 9
-        dc.b $14,$30,$0E,$2E,$64,$80,$0E,$2E,$14,$30,$7A,$9C,$64,$80,$7A,$9C ; HEALTH-3 swapped stage 4 motif rectangles
-        dc.b $10,$2C,$06,$30,$74,$90,$06,$30,$10,$30,$7A,$A2,$70,$90,$7A,$A2 ; Revision 3 stage 5, internal Y = arena Y - 9
-        dc.b $14,$30,$0A,$32,$64,$80,$0A,$32,$14,$30,$76,$A0,$64,$80,$76,$A0 ; HEALTH-3 swapped stage 6 motif rectangles
-        dc.b $10,$30,$08,$30,$70,$90,$08,$30,$10,$30,$7A,$A0,$70,$90,$7A,$A0 ; Revision 3 stage 7, internal Y = arena Y - 9
-        dc.b $14,$30,$0A,$30,$64,$80,$0A,$30,$14,$30,$78,$A0,$64,$80,$78,$A0 ; HEALTH-3 swapped stage 8 motif rectangles
+StageHorizEnd:
+        dc.b $03,$07,$03,$0B,$0F,$0B,$03,$0B
+WorldHoriz:
+        dc.b $10,$30,$70,$90
+        dc.b $14,$2C,$68,$80
+        dc.b $14,$30,$64,$80
+        dc.b $10,$2C,$74,$90
+WorldVert:
+        dc.b $06,$30,$78,$A4
+        dc.b $08,$34,$76,$A0
+        dc.b $0A,$2C,$7E,$9E
+        dc.b $0E,$2E,$7A,$9C
+        dc.b $06,$30,$7A,$A2
+        dc.b $0A,$32,$76,$A0
+        dc.b $08,$30,$7A,$A0
+        dc.b $0A,$30,$78,$A0
+BossExpandWalls:
+        sta ScratchIX       ; $FC to pre-expand four native 4-clock boxes
+        ldx #12
+BossExpandNext:
+        lda $C0,x
+        clc
+        adc ScratchIX
+        sta $C0,x
+        lda $C1,x           ; A0 + $FC carried because all physical left edges are >= 16
+        sbc ScratchIX
+        sta $C1,x
+        txa
+        sbc #3              ; subtraction above borrowed (physical right edge < $FC)
+        tax
+        bpl BossExpandNext
+        rts
+        ds $FA71-*,0
 
         ; INTIM acknowledges timeout. Preserve it for BudgetedSound and
         ; OverScanWait, even when the timer wraps between BIT and LDA.

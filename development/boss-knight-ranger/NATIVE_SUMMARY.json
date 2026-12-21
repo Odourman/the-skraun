@@ -1,0 +1,79 @@
+{
+  "late": {
+    "range": [
+      4998,
+      5013
+    ],
+    "raster": {
+      "262": 16
+    },
+    "stack_max": 10,
+    "timers": {
+      "43": [
+        2171,
+        16
+      ],
+      "34": [
+        2200,
+        16
+      ]
+    },
+    "late_reads": [
+      [
+        6,
+        63224,
+        99640710,
+        13
+      ]
+    ]
+  },
+  "boss": {
+    "range": [
+      6030,
+      6189
+    ],
+    "raster": {
+      "262": 160
+    },
+    "stack_max": 10,
+    "timers": {
+      "43": [
+        2403,
+        160
+      ],
+      "34": [
+        2189,
+        160
+      ]
+    },
+    "late_reads": []
+  },
+  "gopher-0": {
+    "frames": 1300,
+    "raster_mature": {
+      "262": 1290
+    },
+    "stack_max": 10,
+    "cleared": 278
+  },
+  "halo-0": {
+    "cases": 6132,
+    "exact_approved_core_expansion_matches": 6132,
+    "hit_old": 2336,
+    "hit_new": 2644
+  },
+  "gopher-1": {
+    "frames": 1300,
+    "raster_mature": {
+      "262": 1290
+    },
+    "stack_max": 10,
+    "cleared": null
+  },
+  "halo-1": {
+    "cases": 6132,
+    "exact_approved_core_expansion_matches": 6132,
+    "hit_old": 2336,
+    "hit_new": 2644
+  }
+}

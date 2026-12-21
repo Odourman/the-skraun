@@ -137,7 +137,7 @@ XVIContact:
         lda $EA
         and #8
         beq XVIContactRightFace
-        lda PlayerX
+        lda $F4
         sec
         sbc $E9
         sec
@@ -146,7 +146,7 @@ XVIContact:
 XVIContactRightFace:
         lda $E9
         sec
-        sbc PlayerX
+        sbc $F4
 XVIContactX:
         eor #$80
         sta $E9
@@ -245,15 +245,14 @@ GamePauseOnly:
         jmp GameBankReturn
 StagePauseDone:
         lda Lives
-        bne GameRunning
-        jmp GameOver
+        beq GameOverLocal
 GameRunning:
         lda Invulnerable
         bmi RunRespawnFrame
         beq InvulnDone
         jsr XVIInvulnerabilityTick
 InvulnDone:
-        lda #0
+        lda $F3          ; normal 0, boss-only dispatch $FC from offscreen HUD
         sta ScratchY
         jsr ActorBankEnter ; true F6 bank0 independent actor AI
         lda Invulnerable
@@ -266,6 +265,8 @@ XVICombatDone:
 
 RunRespawnFrame:
         jmp XVIDeathTick
+GameOverLocal:
+        jmp GameOver
 
 InitializeGame:
         lda #1
@@ -541,14 +542,14 @@ KBInitFaceNormal:
         ora #8
 KBStoreFacing:
         sta KBFacing,x
-        ldy Level
+        ldy $F2            ; select original normal or shorter boss hitstun
         lda KnockSteps,y
         sta KBRest,x
         lda #0
         sta KBWarn,x
         sta KBStrike,x
         jmp KnockBankReturn
-KnockSteps: dc.b 0,$8C,$90,$94
+        ds 4,0
 XVIInvulnerabilityTick:
         dec Invulnerable
         lda Invulnerable
@@ -719,6 +720,8 @@ RepeatRects:
         ORG $F44C
 XXGeoMasks:
         dc.b $7F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F,$0F,$8F,$87,$87,$87,$C7,$C3,$C3,$C3,$E3,$E1,$E1,$E1,$F1,$F0,$F0,$F0,$F8,$F8,$F8,$F8,$FC,$FC,$FC,$FC,$FE,$FE,$FE,$FE
+KnockSteps:
+        dc.b $88,$88,$8A,$8C,$90,$94,$86,$88,$8A,$88,$88
         ORG $F480
 ; XVI-A: former bank3 F8E1 code moved off the arrow table guard.
 ; All uses are VBLANK before P1 planner changes KnightX ($AF).
