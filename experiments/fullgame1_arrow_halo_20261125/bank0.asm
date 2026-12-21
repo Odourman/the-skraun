@@ -209,6 +209,13 @@ IXEntryGate:
 XVICombatGate:
         jmp IXKnightCombat
 IXAxisCadence: dc.b 1,1,1,1,0,1,0,1
+ExitRetire:
+        lda #0
+        sta ArrowDX
+        sta ArrowDY
+        sta HaloFrames
+        lda #$60
+        jmp QueueSound
         ORG $F0E0
 ; Read-to-TIM1T write is exactly 29 cycles on this path.
 H9RearmRanger:
@@ -220,6 +227,14 @@ H9RearmRanger:
         lda #0
         sta $0294
         jmp RangerTimerTooLate
+HaloDoubleGuard:
+        txa
+        eor FrameCount
+        lsr
+        bcc HaloDoubleAllowed
+        jmp SingleChase
+HaloDoubleAllowed:
+        jmp DoubleAllowed
         ORG $F100
 ActorEntry:
         lda ScratchY
@@ -1825,48 +1840,66 @@ ExpertWarnK2:
 ExpertWarnNormal:
         jmp XVIIIPhaseSelect
         ORG $FB92
-ExitRetire:
-        lda #0
-        sta ArrowDX
-        sta ArrowDY
-        sta HaloFrames
-        lda #$60
-        jmp QueueSound
 ; XXXIX: exactly one combat/timer tick. Unit steps retain each wall
 ; test and gait. Stop on first arrival in the ordinary warning box.
 ExpertChase:
-        ; Avoid charging extra AI work against a live arrow or Ranger.
-        lda RAlive
-        ora ArrowDX
+        ; An existing missile has the frozen single-step timing.
+        lda ArrowDX
         ora ArrowDY
+        bne ProjectileChase
+        lda RAlive
+        beq ExpertGeometry
+        ; Only ordinary, present Ranger values, never away or edge travel.
+        and #$FD
+        cmp #1
         bne SingleChase
-        ; Two unit steps can reach neither obstacle band if the
-        ; whole Y sweep is clear. Also allow the central X corridor.
+        lda HaloRadius
+        bne SingleChase      ; pixel contact plus mixed actors can exhaust OS
+        lda RDraw
+        bne CheckDrawTick
+        lda RRelease
+        bne ExpertGeometry   ; stationary recovery, no shot on this tick
+CheckDrawTick:
+        cmp #2
+        bcc SingleChase      ; draw 0/1 is not a cheap, guaranteed non-shot tick
+ExpertGeometry:
+        ; ±2 along each axis. The two bands are >20 lines apart in
+        ; every WorldRects row, so one band (or neither) is tested.
+        ldy #0
         lda K1Y,x
         sec
         sbc #10
         cmp $C3
-        bcc CheckCorridor
+        bcc SafeBandX
         adc #19
         cmp $CA
         bcc DoubleChase
-CheckCorridor:
+        ldy #8
+SafeBandX:
         lda K1X,x
         sec
         sbc #6
-        cmp $C1
+        cmp $C1,y
         bcc SingleChase
-        adc #11
-        cmp $C4
+        cmp $C5,y
+        bcs DoubleChase      ; fully outside the right obstacle
+        adc #12              ; C=0 after the right-edge comparison
+        cmp $C4,y
         bcs SingleChase
 DoubleChase:
+        lda HaloRadius
+        beq DoubleAllowed
+        jmp HaloDoubleGuard
+DoubleAllowed:
         jsr KnightMoveStart
         jsr KnightInRange
-        bne FastDone
-SingleChase:
-        jmp KnightMoveStart
+        beq SingleChase
 FastDone:
         rts
+ProjectileChase:
+        bit RAlive           ; same 15 clocks to KnightMoveStart as MAIN
+SingleChase:
+        jmp KnightMoveStart
 ModeEntry:
         lda $86
         and #$20
