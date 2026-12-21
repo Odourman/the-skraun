@@ -1,0 +1,160 @@
+diff --git a/experiments/fullgame1_arrow_halo_20261125/bank0.asm b/experiments/fullgame1_arrow_halo_20261125/bank0.asm
+index 815008f..169af9c 100644
+--- a/experiments/fullgame1_arrow_halo_20261125/bank0.asm
++++ b/experiments/fullgame1_arrow_halo_20261125/bank0.asm
+@@ -294,10 +294,7 @@ ClearActorRAM:
+         lda #0
+         jmp XXIVInit
+ InitBoss:
+-        lda $B6
+-        sta K1Alive
+-        lda #0
+-        jmp XXIVInit
++        jmp BossTopBottomEntry
+ 
+ Knight1Tick:
+         ldx #0
+@@ -506,9 +503,9 @@ KnightInRange:
+         sbc K1X,x
+         bcs KnightAbsX
+         eor #$FF
+-        clc
+-        adc #1
++        adc #1               ; carry clear since absolute-value branch was not taken
+ KnightAbsX:
++        jsr BossReachDelta
+         ldy Level
+         cmp SwordWarnX,y
+         bcs KnightOut
+@@ -517,13 +514,10 @@ KnightAbsX:
+         sbc K1Y,x
+         bcs KnightAbsY
+         eor #$FF
+-        clc
+         adc #1
+ KnightAbsY:
+         cmp SwordWarnY,y
+-        bcs KnightOut
+-        lda #1
+-        rts
++        bcc KnightBlockedYes
+ KnightOut:
+         lda #0
+         rts
+@@ -837,6 +831,16 @@ WorldHP:
+         rts
+ StageBaseHP:
+         dc.b 0,2,2,3,3,3,3,4,4
++BossTopBottomEntry:
++        lda K1Rest
++        and #1
++        ora #$72
++        sta K1Rest
++        and #1
++        tay
++        lda IXEntryY+2,y
++        sta K1Y
++        jmp BossEntryX
+         ORG $F500
+ ; Forward blade and inflated player body overlap. The 8-clock P1
+ ; strike mask extends only a few clocks beyond the centre of the knight.
+@@ -853,6 +857,7 @@ SwordLeftDelta:
+         sbc PlayerX
+ SwordForwardDelta:
+         bcc SwordMiss
++        jsr BossReachDelta
+         ldy Level
+         cmp SwordBodyX,y
+         bcs SwordMiss
+@@ -862,7 +867,6 @@ SwordCheckY:
+         sbc K1Y,x
+         bcs SwordAbsY
+         eor #$FF
+-        clc
+         adc #1
+ SwordAbsY:
+         cmp SwordBodyY,y
+@@ -917,10 +921,8 @@ SwordTryAdvance:
+         sta K1X,x
+ SwordAdvanceDone:
+         rts
+-SwordWarnX:
+-        dc.b 0,9,13,19
+-SwordWarnY:
+-        dc.b 0,7,10,13
++SwordWarnX = SwordBodyX
++SwordWarnY = SwordBodyY
+ 
+         ORG $F580
+ ; Mode high nibble 1..4 = edge, bit1 = returning, RRelease clip offset.
+@@ -1122,6 +1124,14 @@ XVIIIActorOffsets:
+ ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
+ AuxiliaryEntryTrampoline:
+         jmp ActorEntry
++BossReachDelta:
++        ldy KillsNeed
++        dey
++        bne BossReachDone
++        cmp #4
++        bcs BossReachMinus
++BossReachDone:
++        rts
+         ORG $F6D0
+ AuxiliaryReturn:
+         lda $FFF8
+@@ -1153,6 +1163,9 @@ XVIContactEnter:
+         ORG $F6F7
+ XVIContactReturn:
+         rts
++BossReachMinus:
++        sbc #4
++        rts
+         ORG $F700
+ 
+ RangerTick:
+@@ -1370,6 +1383,12 @@ ChooseLiveP1:
+         beq ChooseRanger
+ ChooseK1:
+         lda K1X
++        ldx KillsNeed
++        dex
++        bne ChooseK1X
++        sec
++        sbc #4              ; align doubled P1 centre with normal body centre
++ChooseK1X:
+         sta KnightX
+         lda K1Alive
+         bmi XVIK1Snapshot
+@@ -1538,6 +1557,19 @@ XXIVHasKnight:
+         ora K1Alive
+         ora K2Alive
+         rts
++BossEntryX:
++        lda Stage
++        sec
++        sbc #1
++        and #6
++        asl
++        asl
++        adc #64
++        sta K1X
++        lda $B6
++        sta K1Alive
++        lda #0
++        jmp XXIVInit
+         ds $F995-*,0
+ NoExtraLife:
+         inc StageKills
+diff --git a/experiments/fullgame1_arrow_halo_20261125/build.py b/experiments/fullgame1_arrow_halo_20261125/build.py
+index ce1060b..02b7b54 100644
+--- a/experiments/fullgame1_arrow_halo_20261125/build.py
++++ b/experiments/fullgame1_arrow_halo_20261125/build.py
+@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
+ ROOT = HERE.parents[1]
+ OUT = ROOT / "build" / "arrow_halo_romdev4"
+ OUT.mkdir(parents=True, exist_ok=True)
+-EXPECTED = "66c860b1f9c8f9b5e956b3d738fda726945df73f638cb31e4d3e50ae97ba41d2"  # CP1 diagnostic only
++EXPECTED = "" # CP2 unqualified probe
+ FROZEN_BASE = "b51bd8278e0c74e48ab636485f2825aabf21b281"
+ parts = []
+ usage = []

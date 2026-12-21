@@ -294,10 +294,7 @@ ClearActorRAM:
         lda #0
         jmp XXIVInit
 InitBoss:
-        lda $B6
-        sta K1Alive
-        lda #0
-        jmp XXIVInit
+        jmp BossTopBottomEntry
 
 Knight1Tick:
         ldx #0
@@ -837,6 +834,16 @@ WorldHP:
         rts
 StageBaseHP:
         dc.b 0,2,2,3,3,3,3,4,4
+BossTopBottomEntry:
+        lda K1Rest
+        and #1
+        ora #$72
+        sta K1Rest
+        and #1
+        tay
+        lda IXEntryY+2,y
+        sta K1Y
+        jmp BossEntryX
         ORG $F500
 ; Forward blade and inflated player body overlap. The 8-clock P1
 ; strike mask extends only a few clocks beyond the centre of the knight.
@@ -1370,6 +1377,12 @@ ChooseLiveP1:
         beq ChooseRanger
 ChooseK1:
         lda K1X
+        ldx KillsNeed
+        dex
+        bne ChooseK1X
+        sec
+        sbc #4              ; align doubled P1 centre with normal body centre
+ChooseK1X:
         sta KnightX
         lda K1Alive
         bmi XVIK1Snapshot
@@ -1538,6 +1551,19 @@ XXIVHasKnight:
         ora K1Alive
         ora K2Alive
         rts
+BossEntryX:
+        lda Stage
+        sec
+        sbc #1
+        and #6
+        asl
+        asl
+        adc #64
+        sta K1X
+        lda $B6
+        sta K1Alive
+        lda #0
+        jmp XXIVInit
         ds $F995-*,0
 NoExtraLife:
         inc StageKills
