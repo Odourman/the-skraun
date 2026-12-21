@@ -416,28 +416,23 @@ HudFire:
         sta $9B
         jmp PrepareHaloColor
 
+        ORG $F4A9
+BossWaitReturn:
+        bit $FFF6            ; $F4AC bank0 is XVICorpseDone RTS
         ORG $F4C5
 BossPlan:
-        ; The stock Expert path can call twice after a costly halo query.
-        ; On a tight deadline drop the extra move, not the physical timer.
-        bit $0285
-        bmi BossBudgetLow
-        lda $0284
-        cmp #16
-        bcc BossBudgetLow
-        cmp #35
-        bcs BossBudgetLow
-        lda $D0
-        sta $E9              ; same old X/Y as the stock slide resolver
-        lda $D1
-        sta $EA
-        lda $80
-        sta $E8              ; candidate target X
-        lda $81
-        sta $EB              ; candidate target Y until the return to bank0
-        jmp BossPlanChoices
-BossBudgetLow:
-        jmp BossBudgetReturn
+        lda $D5              ; alive and not a corpse
+        beq BossStock
+        bmi BossStock
+        lda $D2
+        ora $D3
+        ora $D4
+        ora $A0              ; don't add planner cost to halo/contact work
+        bne BossStock
+        jmp BossPreflight
+BossStock:
+        sec
+        jmp BossPlanReturn
         ORG $F500
 ; Five rows per table. Each row is indexed by BCD digit 0 through 9.
 ; Preserve the original score font and the TIA's opposite PF bit orders.
@@ -855,6 +850,11 @@ ResultNumberRow:
         bcc ResultNumberRow
         rts
         ; all active line loops page-aligned to bound branch/index timing.
+        ORG $F8BE
+BossNearX: dc.b 126,126,21,8,12,18,12,16,22
+BossNearXP: dc.b 253,253,43,17,25,37,25,33,45
+BossNearY: dc.b 126,126,12,6,9,12,6,9,12
+BossNearYP: dc.b 253,253,25,13,19,25,13,19,25
         ORG $F900
 ResultBlank:
         lda #0
@@ -930,9 +930,67 @@ ResultDigitsLine:
         sta $0E
         sta $0F
         rts
-        ORG $F9A3
-BossBudgetReturn:
-        bit $FFF6            ; $F9A6 in bank0 is the established AwardDone RTS
+        ORG $F989
+BossPreflight:
+        ; Preserve a stock warning whenever the same contact box applies.
+        ; Use the signed differences folded around each threshold. Bounds
+        ; of the physical actors prevent a 256-cycle modulo alias.
+        ldy $F2
+        lda $80
+        sec
+        sbc $D0
+        clc
+        adc BossNearX,y
+        cmp BossNearXP,y
+        bcs BossPreflightGo
+        lda $81
+        sec
+        sbc $D1
+        clc
+        adc BossNearY,y
+        cmp BossNearYP,y
+        bcc BossStockJump
+BossPreflightGo:
+        lda $86
+        and #$20
+        bne BossExpertRoute
+        lda $8D
+        and #7
+        cmp #4
+        beq BossPlanWait
+        cmp #6
+        beq BossPlanWait
+        bne BossPlanTargets
+BossExpertRoute:
+        ; Keep the original double-tempo path in the two press windows.
+        ; When the player hugs an unreachable far edge, route continuously
+        ; instead of leaving the stock boss stuck between tactic windows.
+        lda $81
+        cmp #29
+        bcc BossPlanTargets
+        cmp #159
+        bcs BossPlanTargets
+        lda $8D
+        eor $F1
+        and #$60
+        beq BossStockJump
+        cmp #$60
+        beq BossStockJump
+BossPlanTargets:
+        lda $D0
+        sta $E9
+        lda $D1
+        sta $EA
+        lda $80
+        sta $E8
+        lda $81
+        sta $EB
+        jmp BossPlanChoices
+BossStockJump:
+        jmp BossStock
+BossPlanWait:
+        jmp BossWaitReturn
+        ; Range tables are defined below from the original boss boxes.
         ORG $FA00
 ResultS0:
         dc.b $C0,$40,$40,$40,$C0,$00,$00,$00,$00,$00,$00,$00,$00,$00,$00
@@ -1053,6 +1111,15 @@ BossLane:
 BossLeadStub:
         jmp BossLead
 BossMotion:
+        ; Close horizontal deadband avoids one-pixel direction chatter
+        ; from alternating controller nudges while tracking vertically.
+        lda $D0
+        sec
+        sbc $E8
+        clc
+        adc #2
+        cmp #5
+        bcc BossMoveY
         lda $D0
         cmp $E8
         beq BossMoveY
@@ -1081,6 +1148,8 @@ BossMoveDown:
         bcs BossLeave
         inc $D1
 BossLeave:
+        ldx #0
+        clc
         jmp BossPlanReturn
         ORG $FD00
 TitleHUD0:

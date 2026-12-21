@@ -386,7 +386,7 @@ KnightChase:
         bne FastPursuit
         lda IXAxisCadence,y
         beq KnightReturn
-        jmp KnightMoveEntry
+        jmp KnightMoveStart
 FastPursuit:
         jmp ExpertChase
         ds $F219-*,0
@@ -1161,7 +1161,7 @@ RangerGapSlow:
         jmp RangerLaneSlow
         ORG $F6F4
 BossPlanDone:
-        jmp KnightMovementCheck ; X=0, original wall rejection and gait
+        jmp BossPlanResult
         ORG $F6F7
 XVIContactReturn:
         rts
@@ -1212,7 +1212,7 @@ XXIReadyRange:
         beq XXIRangeNormal
         jmp ModeKnightStagger
 BossTickRestore:
-        jsr Knight1Tick
+        jsr BossPlanEnter
         jsr InstallWorldMap  ; always restore actual map before arrow/player/raster/ray of later frame
         jmp ActorsFrozen
 XXIRangeNormal:
@@ -1949,7 +1949,7 @@ DoubleChase:
         beq DoubleAllowed
         jmp HaloDoubleGuard
 DoubleAllowed:
-        jsr KnightMoveEntry
+        jsr KnightMoveStart
         jsr KnightInRange
         beq SingleChase
 FastDone:
@@ -1957,7 +1957,7 @@ FastDone:
 ProjectileChase:
         bit RAlive           ; same 15 clocks to KnightMoveStart as MAIN
 SingleChase:
-        jmp KnightMoveEntry
+        jmp KnightMoveStart
 ModeEntry:
         lda $86
         and #$20
@@ -2007,12 +2007,11 @@ XVIIIPhaseSelect:
 XVIIIRegular:
         jmp ASRoundRobin
         ORG $FC38
-KnightMoveEntry:
-        bit $F3
-        bmi TacticalEntry
-        jmp KnightMoveStart
-TacticalEntry:
-        jmp BossPlanEnter
+BossPlanResult:
+        bcs BossStockTick
+        jmp KnightMovementCheck  ; original wall rejection/gait, X=0
+BossStockTick:
+        jmp Knight1Tick          ; flags unused by the stock entry
         ORG $FC42
 InitializeAim:
         ; Bresenham ratio measured at release, never read the target again.
