@@ -1,0 +1,282 @@
+diff --git a/experiments/fullgame1_arrow_halo_20261125/bank0.asm b/experiments/fullgame1_arrow_halo_20261125/bank0.asm
+index 8f41ab4..57bc728 100644
+--- a/experiments/fullgame1_arrow_halo_20261125/bank0.asm
++++ b/experiments/fullgame1_arrow_halo_20261125/bank0.asm
+@@ -476,17 +476,18 @@ KnightBlocked:
+ KnightCheckX:
+         lda K1X,x
+         clc
+-        adc #4
++        adc $F3
+         cmp $C0,y
+         bcc KnightNotBlocked
+         cmp $C4,y
+         bcc KnightCheckLeft
+-        sbc #8
++        sbc $F4
+         cmp $C5,y
+         bcc KnightBlockedYes
+         bcs KnightNotBlocked
+ KnightCheckLeft:
+-        sbc #7
++        sec
++        sbc $F4
+         cmp $C1,y
+         bcc KnightBlockedYes
+ KnightNotBlocked:
+@@ -503,7 +504,6 @@ KnightInRange:
+         sbc K1X,x
+         bcs KnightAbsX
+         eor #$FF
+-        clc
+         adc #1
+ KnightAbsX:
+         ldy $F2
+@@ -883,9 +883,7 @@ SwordMiss:
+         rts
+ 
+ SwordBodyX:
+-        dc.b 0,9,13,19,0,13,17,23
+-SwordBodyY:
+-        dc.b 0,7,10,13,0,7,10,13
++        dc.b 11,15,22,9,13,19,13,17,23
+ SwordAdvance:
+         cpx #7
+         beq SwordLongStep
+@@ -1128,6 +1126,8 @@ XVIIIActorOffsets:
+ ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
+ AuxiliaryEntryTrampoline:
+         jmp ActorEntry
++SwordBodyY:
++        dc.b 7,10,13,7,10,13,7,10,13
+         ORG $F6D0
+ AuxiliaryReturn:
+         lda $FFF8
+diff --git a/experiments/fullgame1_arrow_halo_20261125/bank1.asm b/experiments/fullgame1_arrow_halo_20261125/bank1.asm
+index 3a68d07..2a0a484 100644
+--- a/experiments/fullgame1_arrow_halo_20261125/bank1.asm
++++ b/experiments/fullgame1_arrow_halo_20261125/bank1.asm
+@@ -354,20 +354,78 @@ HudPF2Low:
+         dc.b $70,$70,$70,$70,$40,$70,$70,$40,$70,$70
+ 
+ ReachSnapshot:
+-        lda $82          ; Level, taken after this frame's growth and before combat
++        lda #4
++        sta $F3
++        asl
++        sta $F4
++        lda $82          ; Level, taken before overscan
++        clc
++        adc #2           ; ordinary 3..5, right boss 6..8, left strike 0..2
+         ldx $B5          ; KillsNeed = 1 exclusively on boss visits
+         dex
+         bne StoreReach
+-        ora #4
+-        ldx $AF          ; render mailbox only: logical actor coordinates unchanged
++        clc
++        adc #3
++        pha
++        lda #8
++        sta $F3
++        asl
++        sta $F4
++        lda #$25
++        sta $05
++        ldx #0
++        lda $B0          ; original SwordWarn snapshot
++        bmi BossArtDone  ; keep native corpse pose
++        bne BossWarning
++        lda $B1
++        bne BossStrike
++        lda $A5
++        bmi BossArtDone
++        and #4
++        beq BossPose
++        ldx #3
++        bne BossPose
++BossWarning:
++        ldx #1
++        bne BossPose
++BossStrike:
++        ldx #2
++        lda $A5
++        and #8
++        beq BossPose
++        pla
++        sec
++        sbc #6           ; left-strike index 0..2
++        pha
++        ldx #4
++BossPose:
++        lda BossPoseOffsets,x
++        sta $B6
++        lda #$FF
++        sta $B7
++BossArtDone:
++        ldx $AF
+         dex
+         dex
+         dex
+         dex
++        lda $B6
++        cmp #$40          ; left strike uniquely begins at FF40
++        bne StoreBossX
++        lda $B7
++        cmp #$FF
++        bne StoreBossX
++        dex
++        dex
++        dex
++        dex
++StoreBossX:
+         stx $AF
++        pla
+ StoreReach:
+-        sta $F2          ; slope/size index consumed during overscan
++        sta $F2
+         jmp StageExitHud
++BossPoseOffsets: dc.b $00,$10,$20,$30,$40
+         ORG $F6BB
+ HudEntryFromGraphics:
+         jmp ReachSnapshot
+diff --git a/experiments/fullgame1_arrow_halo_20261125/bank2.asm b/experiments/fullgame1_arrow_halo_20261125/bank2.asm
+index b173c91..7d71c64 100644
+--- a/experiments/fullgame1_arrow_halo_20261125/bank2.asm
++++ b/experiments/fullgame1_arrow_halo_20261125/bank2.asm
+@@ -1351,18 +1351,18 @@ KBBounds:
+         bcc KBXMinNew
+         lda KBX,x
+         sec
+-        sbc #4
++        sbc $F3
+         sta $E8
+         lda KBNewX
+         bcs KBXMax
+ KBXMinNew:
+         sec
+-        sbc #4
++        sbc $F3
+         sta $E8
+         lda KBX,x
+ KBXMax:
+         clc
+-        adc #4
++        adc $F3
+         sta $E9
+         lda KBNewY
+         cmp KBY,x
+diff --git a/experiments/fullgame1_arrow_halo_20261125/bank3.asm b/experiments/fullgame1_arrow_halo_20261125/bank3.asm
+index 083adaa..408df30 100644
+--- a/experiments/fullgame1_arrow_halo_20261125/bank3.asm
++++ b/experiments/fullgame1_arrow_halo_20261125/bank3.asm
+@@ -59,6 +59,8 @@ HudLifePtr  = $95
+ Phase       = $86       ; gait bits 0..1, held FIRE bit 6, RESET bit 7
+ DiagonalSkip= $87
+ SpriteHeight= $88
++BlankRowsLo = $42
++BlankRowsHi = $F9
+ ArrowRowPtr = $89
+ WorldPFPtr = $EC   ; low/high dynamic physically visible M1 row pointer; old RowMapPtr unused
+ GfxPtr      = $8B   ; 2 bytes
+@@ -201,7 +203,7 @@ PhaseGood:
+ MotionSkipDead:
+         jsr UpdateScale
+         jsr UpdateGait
+-        jsr BossArtOrEnemy ; offscreen identity/pose, never after GRP1 beam deadline
++        jsr SelectEnemyArtImpl ; original pose/facing mailbox before offscreen HUD overrides
+         jsr HudBankEnter    ; prepare current score and lives after motion
+ HaloPointerReady:
+         ldx Level
+@@ -247,7 +249,7 @@ P1MotionWait:
+         jsr RestoreOrbIfVisible
+         jsr SetBallWidth
+         ; Point M1's two enabled raster bytes at a *fixed screen Y*.
+-        ; Off pointer always full 193 zero bytes in preserved FF guard.
++        ; Blank pointer shares F942..F9A1 (indices 0..95 of the metatile table).
+         lda ArrowDX
+         beq MissileRowOff
+         ; Only active arrows reach here; overscan logic validates bounds.
+@@ -268,9 +270,9 @@ P1MotionWait:
+         sta ArrowRowPtr+1
+         jmp MissileRowReady
+ MissileRowOff:
+-        lda #$01
++        lda #BlankRowsLo
+         sta ArrowRowPtr
+-        lda #$FF
++        lda #BlankRowsHi
+         sta ArrowRowPtr+1
+ MissileRowReady:
+         jsr PlanP1Enter
+@@ -399,9 +401,9 @@ OrbXPlaced:
+         sta OrbRowPtr+1
+         bne OrbSelected       ; A is $FD, so this skips the blank-pointer path
+ SelectOrbZero:
+-        lda #$01
++        lda #BlankRowsLo
+         sta OrbRowPtr
+-        lda #$FF
++        lda #BlankRowsHi
+         sta OrbRowPtr+1
+ OrbSelected:
+ OverScanWait:
+@@ -803,9 +805,9 @@ OrbMotionWait:
+ OrbRestoreDone:
+         rts
+ OrbRestoreSkip:
+-        lda #1
++        lda #BlankRowsLo
+         sta OrbRowPtr
+-        lda #$FF
++        lda #BlankRowsHi
+         sta OrbRowPtr+1
+         rts
+ ; ---- PLAY1 frame-independent gameplay: OVERSCAN, not critical scanlines ----
+@@ -1285,8 +1287,8 @@ ArrowSeedScan:
+         ds 64,0
+ ArrowSeedCore:
+         dc.b $02,$00         ; original banded M1 display, physically partial
+-        ds 94,0           ; F942..F99F required M1 arrow ROM guard
+-        ORG $F9A0
++        ds 96,0           ; F942..F9A1: all 96 actionable indices are blank
++        ORG $F9A2
+ ExtraArtLo:
+         dc.b <K1NeutralBytes,<K1WarningBytes,<K1StrikeBytes,<K1WalkBBytes
+         dc.b <R1NeutralBytes,<R1DrawBytes,<R1ReleaseBytes,<XVIRecoilBytes
+@@ -1575,28 +1577,6 @@ SwitchTint:
+         sta COLUP1
+         jmp PairSecondP0
+         ORG $FF00
+-BossArtOrEnemy:
+-        ldx KillsNeed
+-        dex
+-        bne BossArtNormal
+-        jsr SelectEnemyArtImpl
+-        lda #$25
+-        sta NUSIZ1
+-        txa
+-        cmp #4
+-        bcs BossArtDone
+-        asl
+-        asl
+-        asl
+-        asl
+-        adc #<BossArt
+-        sta EnemyRowPtr
+-        lda #>BossArt
+-        sta EnemyRowPtr+1
+-BossArtDone:
+-        rts
+-BossArtNormal:
+-        jmp SelectEnemyArtImpl
+ ; Bottom-up: boot gait A, warning, strike and gait B. The heavy body
+ ; stays around the actor centre; only the struck blade projects forward.
+ BossArt:
+@@ -1604,6 +1584,7 @@ BossArt:
+         dc.b $24,$24,$3C,$3C,$7E,$7E,$7E,$7E,$7E,$3F,$3D,$3D,$3C,$3C,$18,$18
+         dc.b $24,$24,$3C,$3C,$7E,$7E,$7F,$7F,$7E,$3C,$3C,$3C,$3C,$3C,$18,$18
+         dc.b $34,$2C,$3C,$3C,$7E,$7E,$7E,$7E,$7E,$3C,$3C,$3C,$3C,$3C,$18,$18
++        dc.b $30,$28,$38,$38,$78,$78,$7F,$7F,$78,$38,$38,$38,$38,$38,$30,$30 ; left strike, shifted left 4 clocks
+         ds $FF61-*,0
+ ; Entry is on the second physical row, after ENAM1 and after delayed
+ ; GRP1 is known empty. NextDelay is precomputed in the VBLANK planner.

@@ -883,9 +883,7 @@ SwordMiss:
         rts
 
 SwordBodyX:
-        dc.b 0,9,13,19,0,13,17,23
-SwordBodyY:
-        dc.b 0,7,10,13,0,7,10,13
+        dc.b 11,15,22,9,13,19,13,17,23
 SwordAdvance:
         cpx #7
         beq SwordLongStep
@@ -1128,6 +1126,8 @@ XVIIIActorOffsets:
 ; Entered immediately after LDA $FFF6 in bank2 at the same physical PC.
 AuxiliaryEntryTrampoline:
         jmp ActorEntry
+SwordBodyY:
+        dc.b 7,10,13,7,10,13,7,10,13
         ORG $F6D0
 AuxiliaryReturn:
         lda $FFF8

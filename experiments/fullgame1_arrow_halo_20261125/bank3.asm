@@ -59,6 +59,8 @@ HudLifePtr  = $95
 Phase       = $86       ; gait bits 0..1, held FIRE bit 6, RESET bit 7
 DiagonalSkip= $87
 SpriteHeight= $88
+BlankRowsLo = $42
+BlankRowsHi = $F9
 ArrowRowPtr = $89
 WorldPFPtr = $EC   ; low/high dynamic physically visible M1 row pointer; old RowMapPtr unused
 GfxPtr      = $8B   ; 2 bytes
@@ -201,7 +203,7 @@ PhaseGood:
 MotionSkipDead:
         jsr UpdateScale
         jsr UpdateGait
-        jsr BossArtOrEnemy ; offscreen identity/pose, never after GRP1 beam deadline
+        jsr SelectEnemyArtImpl ; original pose/facing mailbox before offscreen HUD overrides
         jsr HudBankEnter    ; prepare current score and lives after motion
 HaloPointerReady:
         ldx Level
@@ -247,7 +249,7 @@ P1MotionWait:
         jsr RestoreOrbIfVisible
         jsr SetBallWidth
         ; Point M1's two enabled raster bytes at a *fixed screen Y*.
-        ; Off pointer always full 193 zero bytes in preserved FF guard.
+        ; Blank pointer shares F942..F9A1 (indices 0..95 of the metatile table).
         lda ArrowDX
         beq MissileRowOff
         ; Only active arrows reach here; overscan logic validates bounds.
@@ -268,9 +270,9 @@ P1MotionWait:
         sta ArrowRowPtr+1
         jmp MissileRowReady
 MissileRowOff:
-        lda #$01
+        lda #BlankRowsLo
         sta ArrowRowPtr
-        lda #$FF
+        lda #BlankRowsHi
         sta ArrowRowPtr+1
 MissileRowReady:
         jsr PlanP1Enter
@@ -399,9 +401,9 @@ OrbXPlaced:
         sta OrbRowPtr+1
         bne OrbSelected       ; A is $FD, so this skips the blank-pointer path
 SelectOrbZero:
-        lda #$01
+        lda #BlankRowsLo
         sta OrbRowPtr
-        lda #$FF
+        lda #BlankRowsHi
         sta OrbRowPtr+1
 OrbSelected:
 OverScanWait:
@@ -803,9 +805,9 @@ OrbMotionWait:
 OrbRestoreDone:
         rts
 OrbRestoreSkip:
-        lda #1
+        lda #BlankRowsLo
         sta OrbRowPtr
-        lda #$FF
+        lda #BlankRowsHi
         sta OrbRowPtr+1
         rts
 ; ---- PLAY1 frame-independent gameplay: OVERSCAN, not critical scanlines ----
@@ -1285,8 +1287,8 @@ ArrowSeedScan:
         ds 64,0
 ArrowSeedCore:
         dc.b $02,$00         ; original banded M1 display, physically partial
-        ds 94,0           ; F942..F99F required M1 arrow ROM guard
-        ORG $F9A0
+        ds 96,0           ; F942..F9A1: all 96 actionable indices are blank
+        ORG $F9A2
 ExtraArtLo:
         dc.b <K1NeutralBytes,<K1WarningBytes,<K1StrikeBytes,<K1WalkBBytes
         dc.b <R1NeutralBytes,<R1DrawBytes,<R1ReleaseBytes,<XVIRecoilBytes
@@ -1575,28 +1577,6 @@ SwitchTint:
         sta COLUP1
         jmp PairSecondP0
         ORG $FF00
-BossArtOrEnemy:
-        ldx KillsNeed
-        dex
-        bne BossArtNormal
-        jsr SelectEnemyArtImpl
-        lda #$25
-        sta NUSIZ1
-        txa
-        cmp #4
-        bcs BossArtDone
-        asl
-        asl
-        asl
-        asl
-        adc #<BossArt
-        sta EnemyRowPtr
-        lda #>BossArt
-        sta EnemyRowPtr+1
-BossArtDone:
-        rts
-BossArtNormal:
-        jmp SelectEnemyArtImpl
 ; Bottom-up: boot gait A, warning, strike and gait B. The heavy body
 ; stays around the actor centre; only the struck blade projects forward.
 BossArt:
@@ -1604,6 +1584,7 @@ BossArt:
         dc.b $24,$24,$3C,$3C,$7E,$7E,$7E,$7E,$7E,$3F,$3D,$3D,$3C,$3C,$18,$18
         dc.b $24,$24,$3C,$3C,$7E,$7E,$7F,$7F,$7E,$3C,$3C,$3C,$3C,$3C,$18,$18
         dc.b $34,$2C,$3C,$3C,$7E,$7E,$7E,$7E,$7E,$3C,$3C,$3C,$3C,$3C,$18,$18
+        dc.b $30,$28,$38,$38,$78,$78,$7F,$7F,$78,$38,$38,$38,$38,$38,$30,$30 ; left strike, shifted left 4 clocks
         ds $FF61-*,0
 ; Entry is on the second physical row, after ENAM1 and after delayed
 ; GRP1 is known empty. NextDelay is precomputed in the VBLANK planner.

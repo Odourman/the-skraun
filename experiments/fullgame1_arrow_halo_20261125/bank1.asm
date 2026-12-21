@@ -354,20 +354,70 @@ HudPF2Low:
         dc.b $70,$70,$70,$70,$40,$70,$70,$40,$70,$70
 
 ReachSnapshot:
-        lda $82          ; Level, taken after this frame's growth and before combat
+        lda $82          ; Level, taken before overscan
+        clc
+        adc #2           ; ordinary 3..5, right boss 6..8, left strike 0..2
         ldx $B5          ; KillsNeed = 1 exclusively on boss visits
         dex
         bne StoreReach
-        ora #4
-        ldx $AF          ; render mailbox only: logical actor coordinates unchanged
+        clc
+        adc #3
+        pha
+        lda #$25
+        sta $05
+        ldx #0
+        lda $B0          ; original SwordWarn snapshot
+        bmi BossArtDone  ; keep native corpse pose
+        bne BossWarning
+        lda $B1
+        bne BossStrike
+        lda $A5
+        bmi BossArtDone
+        and #4
+        beq BossPose
+        ldx #3
+        bne BossPose
+BossWarning:
+        ldx #1
+        bne BossPose
+BossStrike:
+        ldx #2
+        lda $A5
+        and #8
+        beq BossPose
+        pla
+        sec
+        sbc #6           ; left-strike index 0..2
+        pha
+        ldx #4
+BossPose:
+        lda BossPoseOffsets,x
+        sta $B6
+        lda #$FF
+        sta $B7
+BossArtDone:
+        ldx $AF
         dex
         dex
         dex
         dex
+        lda $B6
+        cmp #$40          ; left strike uniquely begins at FF40
+        bne StoreBossX
+        lda $B7
+        cmp #$FF
+        bne StoreBossX
+        dex
+        dex
+        dex
+        dex
+StoreBossX:
         stx $AF
+        pla
 StoreReach:
-        sta $F2          ; slope/size index consumed during overscan
+        sta $F2
         jmp StageExitHud
+BossPoseOffsets: dc.b $00,$10,$20,$30,$40
         ORG $F6BB
 HudEntryFromGraphics:
         jmp ReachSnapshot
