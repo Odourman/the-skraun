@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 OUT = ROOT / "build" / "arrow_halo_romdev4"
 OUT.mkdir(parents=True, exist_ok=True)
-EXPECTED = "fc3c6e25bfe0d33b51c51e7e37bb13d4f2f63e15058444b1b514db616c158146" # MAIN XI developer playtest candidate
+EXPECTED = "ea5268f3609a747014f711d52c910ff6bc0b271402872544f607db5224cf68dd" # sprite refinement developer playtest
 FROZEN_BASE = "3ada3869053281a5549cf70160637465d849de98"
 # Pixel masks in bank1 must stay byte-for-byte identical to P0's displayed art.
 import re

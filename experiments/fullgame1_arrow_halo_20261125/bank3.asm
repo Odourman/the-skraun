@@ -1164,9 +1164,9 @@ XIVPauseTintTail:
         rts
         ORG $F7A8
 K1NeutralBytes:
-        dc.b $4C,$64,$25,$35,$5D,$CF,$EE,$CE,$DE,$9C,$3C,$38,$7C,$44,$7C,$38,$00
+        dc.b $4C,$64,$25,$35,$5D,$DF,$EE,$EE,$CE,$DC,$3C,$38,$7C,$44,$7C,$38,$00
 K1WarningBytes:
-        dc.b $4C,$64,$24,$34,$5C,$CC,$EC,$EC,$DE,$DF,$1D,$39,$7D,$45,$7D,$39,$00
+        dc.b $4C,$64,$24,$34,$5C,$DC,$EC,$EC,$CE,$DF,$1D,$39,$7D,$45,$7D,$39,$00
 K1StrikeBytes:
         dc.b $4C,$64,$24,$34,$5C,$DC,$EF,$EF,$CC,$DC,$3C,$38,$7C,$44,$7C,$38,$00
 R1NeutralBytes:
@@ -1176,7 +1176,7 @@ R1DrawBytes:
 R1ReleaseBytes:
         dc.b $48,$48,$2A,$2A,$71,$7D,$7F,$7F,$71,$71,$32,$32,$50,$40,$38,$38,$00 ; 17th zero = out-of-16-row lookup
 K1WalkBBytes:
-        dc.b $68,$2C,$25,$35,$5D,$CF,$EE,$EE,$DE,$DC,$3C,$38,$7C,$44,$7C,$38,$00
+        dc.b $68,$2C,$25,$35,$5D,$DF,$EE,$EE,$CE,$DC,$3C,$38,$7C,$44,$7C,$38,$00
         ORG $F820
 WorldPFIndex:
         ds 2,0
@@ -1577,17 +1577,17 @@ SwitchTint:
         ORG $FF00
 ; MAIN XI: two boss poses interleaved per block. P1 selects odd raster indices.
 BossArt:
-        dc.b $00,$2C,$24,$3C,$3C,$3C,$3C,$7E,$7E,$76,$76,$42
-        dc.b $42,$76,$76,$76,$76,$76,$76,$7E,$7F,$3C,$3D,$24
+        dc.b $00,$34,$24,$3C,$3C,$3C,$3C,$76,$76,$76,$76,$76
+        dc.b $76,$76,$76,$62,$62,$76,$76,$7E,$7F,$3C,$3D,$24
         dc.b $25,$24,$25,$3C,$3C,$3C,$3C,$18,$18
 BossArtBlock1 = *-1
-        dc.b $24,$34,$3C,$3C,$3C,$3C,$7F,$7E,$76,$76,$42,$42
-        dc.b $76,$76,$76,$76,$76,$76,$7E,$7E,$3C,$3C,$24,$24
+        dc.b $24,$2C,$3C,$3C,$3C,$3C,$76,$76,$76,$76,$76,$76
+        dc.b $77,$76,$63,$62,$76,$76,$7E,$7E,$3C,$3C,$24,$24
         dc.b $24,$24,$3C,$3C,$3C,$3C,$18,$18
 BossArtBlock2 = *-1
-        dc.b $28,$66,$38,$66,$38,$3C,$7F,$76,$68,$42,$48,$76
-        dc.b $68,$3C,$68,$24,$68,$3C,$78,$18,$38,$00,$28,$00
-        dc.b $28,$00,$38,$00,$38,$00,$30,$00
+        dc.b $66,$66,$3C,$66,$7E,$3C,$6C,$76,$38,$62,$00,$76
+        dc.b $00,$3C,$00,$24,$00,$3C,$00,$18,$00,$00,$00,$00
+        dc.b $00,$00,$00,$00,$00,$00,$00,$00
         ds $FF61-*,0
 ; Entry is on the second physical row, after ENAM1 and after delayed
 ; GRP1 is known empty. NextDelay is precomputed in the VBLANK planner.

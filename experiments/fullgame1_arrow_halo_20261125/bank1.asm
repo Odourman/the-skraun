@@ -385,7 +385,7 @@ ReachSnapshot:
         adc #2           ; ordinary 3..5, right boss 6..8, left strike 0..2
         ldx $B5          ; KillsNeed = 1 exclusively on boss visits
         dex
-        bne StoreReach
+        bne OrdinaryReach
         clc
         adc #3
         pha
@@ -423,14 +423,6 @@ BossWarning:
         bne BossPose
 BossStrike:
         ldx #2
-        lda $A5
-        and #8
-        beq BossPose
-        pla
-        sec
-        sbc #6           ; left-strike index 0..2
-        pha
-        ldx #4
         bne BossPose
 BossDefeatedArt:
         ldx #5
@@ -445,16 +437,6 @@ BossArtDone:
         sec
         sbc #13
         tax
-        lda $B6
-        cmp #$40          ; left strike starts the last interleaved block
-        bne StoreBossX
-        lda $B7
-        cmp #$FF
-        bne StoreBossX
-        dex
-        dex
-        dex
-        dex
 StoreBossX:
         stx $AF
         pla
@@ -467,7 +449,22 @@ StoreReach:
         sty $F3
         sta $F2
         jmp StageExitHud
-BossPoseOffsets: dc.b $00,$01,$20,$21,$40,$41
+OrdinaryReach:
+        ldx $E4
+        cpx #2               ; Ranger may use the shared original recoil: protect it
+        beq StoreReach
+        ldx $B6
+        cpx #$A8            ; old XVIRecoilBytes at bank 3 $F6A8
+        bne StoreReach
+        ldx $B7
+        cpx #$F6
+        bne StoreReach
+        ldx #$40            ; defeated knight in odd bytes, interleaved with boss
+        stx $B6
+        ldx #$FF
+        stx $B7
+        bne StoreReach
+BossPoseOffsets: dc.b $00,$01,$20,$21,$20,$41
 BossImpact:
         lda #$0E          ; distinct even if a wall blocks the physical displacement
         sta $07
@@ -1010,7 +1007,7 @@ EntryEndX:
         dc.b 0,167,170,178
 BossBladeVisibleOverlap:
         ; Before HUD overwrites $90-$94 and $E9-$EB. Actual P1 blade
-        ; rows are ceil-even(K1Y)+30,+31; P0 is bottom-up.
+        ; rows are ceil-even(K1Y)+22..25; P0 is bottom-up.
         ldx $82
         lda $80
         sec
@@ -1028,9 +1025,9 @@ BossBladeVisibleOverlap:
 BossLeftInterval:
         lda $D0
         sec
-        sbc #19
+        sbc #15
         sta $90
-        adc #2              ; carry set after subtract: x-16
+        adc #2              ; carry set after subtract: x-12
 BossIntervalEnd:
         sec
         sbc $92
@@ -1070,16 +1067,14 @@ BossBladeLoShifted:
         clc
         adc #1
         and #$FE
+        sec
+        sbc #8               ; blade moved eight raster rows up
         sta $92
         lda $81
         sec
         sbc $92
         clc
         adc BossP0HalfHeight,x
-        cmp BossP0Heights,x
-        bcc BossBladeRowIn
-        bne BossBladeMiss
-BossBladeRowIn:
         sta $93
         dex
         txa
@@ -1093,17 +1088,20 @@ BossBladeRowIn:
         sta $EA
         ldx $82
         ldy $93
+        lda #4
+        sta $93
+BossBladeRows:
         tya
+        bmi BossBladeMiss
         cmp BossP0Heights,x
-        bcs BossBladeSecond
+        bcs BossBladeNext
         lda ($E9),y
         and $94
         bne BossBladeHit
-BossBladeSecond:
+BossBladeNext:
         dey
-        bmi BossBladeMiss
-        lda ($E9),y
-        and $94
+        dec $93
+        bne BossBladeRows
         beq BossBladeMiss
 BossBladeHit:
         lda #0               ; wide gate allowed only for a pixel-confirmed strike
