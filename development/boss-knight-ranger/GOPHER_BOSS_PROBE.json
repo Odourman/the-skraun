@@ -1,0 +1,118 @@
+{
+  "classic": {
+    "frames": 1300,
+    "mature_raster": {
+      "262": 1290
+    },
+    "stack": 10,
+    "first_boss_loaded": 37,
+    "first_boss_clear": 302,
+    "first_boss_clear_lives": 1,
+    "hp_before": 12,
+    "boss_gate_config": 1,
+    "after_exit": [
+      328,
+      6,
+      11
+    ],
+    "native_report": {
+      "bank_switches": {
+        "0>2": 531,
+        "0>3": 1,
+        "1>2": 1279,
+        "1>3": 1314,
+        "2>0": 531,
+        "2>1": 1279,
+        "2>3": 1765,
+        "3>1": 1315,
+        "3>2": 1765
+      },
+      "banks_at_instruction_boundary": {
+        "0": 64682,
+        "1": 7813876,
+        "2": 121508,
+        "3": 4948482
+      },
+      "frames": 1300,
+      "gateways": {
+        "0:f6d0>2": 376,
+        "0:f6ee>2": 12,
+        "0:ffe0>2": 143,
+        "0:fff0>3": 1,
+        "1:f6c0>3": 1314,
+        "1:f6ea>2": 1279,
+        "2:f5fa>3": 466,
+        "2:f690>3": 1299,
+        "2:f6c0>0": 376,
+        "2:f6e0>1": 1279,
+        "2:f6f4>0": 12,
+        "2:ffe0>0": 143,
+        "3:f5f4>2": 466,
+        "3:f680>2": 1299,
+        "3:f6b8>1": 466,
+        "3:f6fb>1": 849
+      },
+      "instructions": 12948548,
+      "maximum_stack_bytes": 10,
+      "minimum_SP": 245
+    }
+  },
+  "expert": {
+    "frames": 1300,
+    "mature_raster": {
+      "262": 1290
+    },
+    "stack": 10,
+    "first_boss_loaded": 37,
+    "first_boss_clear": 276,
+    "first_boss_clear_lives": 1,
+    "hp_before": 12,
+    "boss_gate_config": 1,
+    "after_exit": [
+      291,
+      6,
+      11
+    ],
+    "native_report": {
+      "bank_switches": {
+        "0>2": 443,
+        "0>3": 1,
+        "1>2": 1267,
+        "1>3": 1314,
+        "2>0": 443,
+        "2>1": 1267,
+        "2>3": 1666,
+        "3>1": 1315,
+        "3>2": 1666
+      },
+      "banks_at_instruction_boundary": {
+        "0": 56877,
+        "1": 8720248,
+        "2": 106975,
+        "3": 4128556
+      },
+      "frames": 1300,
+      "gateways": {
+        "0:f6d0>2": 288,
+        "0:f6ee>2": 12,
+        "0:ffe0>2": 143,
+        "0:fff0>3": 1,
+        "1:f6c0>3": 1314,
+        "1:f6ea>2": 1267,
+        "2:f5fa>3": 367,
+        "2:f690>3": 1299,
+        "2:f6c0>0": 288,
+        "2:f6e0>1": 1267,
+        "2:f6f4>0": 12,
+        "2:ffe0>0": 143,
+        "3:f5f4>2": 367,
+        "3:f680>2": 1299,
+        "3:f6b8>1": 367,
+        "3:f6fb>1": 948
+      },
+      "instructions": 13012656,
+      "maximum_stack_bytes": 10,
+      "minimum_SP": 245
+    }
+  }
+}
