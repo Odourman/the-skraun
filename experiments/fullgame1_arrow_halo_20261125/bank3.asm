@@ -1432,7 +1432,8 @@ NewHaloSetup:
         sta ArrowRowPtr        ; scratch until PositionP1 returns
         lda #$FF
         sta HaloRowPtr         ; P0 mask
-        sta HaloRadius         ; P1 mask; UpdateAttack restores radius before logic
+        nop                    ; P1 mask was set in the HUD bank
+        nop
         lda #0
         sta ENAM0
         sta $0B              ; REFP0: body masks are already mirrored in ROM
@@ -1581,9 +1582,9 @@ BossArt:
         dc.b $76,$76,$76,$62,$62,$76,$76,$7E,$7F,$3C,$3D,$24
         dc.b $25,$24,$25,$3C,$3C,$3C,$3C,$18,$18
 BossArtBlock1 = *-1
-        dc.b $24,$2C,$3C,$3C,$3C,$3C,$76,$76,$76,$76,$76,$76
-        dc.b $77,$76,$63,$62,$76,$76,$7E,$7E,$3C,$3C,$24,$24
-        dc.b $24,$24,$3C,$3C,$3C,$3C,$18,$18
+        dc.b $48,$2C,$78,$3C,$78,$3C,$EC,$76,$EC,$76,$EC,$76
+        dc.b $EF,$76,$C7,$62,$EC,$76,$FC,$7E,$78,$3C,$48,$24
+        dc.b $48,$24,$78,$3C,$78,$3C,$30,$18
 BossArtBlock2 = *-1
         dc.b $66,$66,$3C,$66,$7E,$3C,$6C,$76,$38,$62,$00,$76
         dc.b $00,$3C,$00,$24,$00,$3C,$00,$18,$00,$00,$00,$00

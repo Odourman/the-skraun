@@ -377,6 +377,8 @@ RangerGapCache:
 RangerGapReady:
         rts
 ReachSnapshot:
+        ldx #$FF
+        stx $A0             ; baseline P1 ink mask
         ldy #0
         lda $80
         sta $F4          ; rendered player X for overscan halo test
@@ -437,6 +439,22 @@ BossArtDone:
         sec
         sbc #13
         tax
+        lda $B1
+        beq StoreBossX
+        jsr BossEdgeInk
+        lda $A5
+        and #8
+        bne BossHugLeftX
+        inx
+        inx
+        inx
+        inx
+        jmp StoreBossX
+BossHugLeftX:
+        dex
+        dex
+        dex
+        dex
 StoreBossX:
         stx $AF
         pla
@@ -469,6 +487,10 @@ BossImpact:
         lda #$0E          ; distinct even if a wall blocks the physical displacement
         sta $07
         bne BossPose      ; ldx #0 earlier: retain the armored silhouette
+BossP0Origins: dc.b 0,7,10,18
+BossP0Widths: dc.b 0,8,16,32
+BossP0Heights: dc.b 0,12,20,30
+BossP0HalfHeight: dc.b 0,6,10,15
         ORG $F6BB
 HudEntryFromGraphics:
         jmp ReachSnapshot
@@ -1013,6 +1035,12 @@ BossBladeVisibleOverlap:
         sec
         sbc BossP0Origins,x
         sta $92
+        ldy $A0
+        cpy #$FE
+        bcs BossBladeHasInk
+        lda #9
+        rts
+BossBladeHasInk:
         lda $A5
         and #8
         bne BossLeftInterval
@@ -1020,15 +1048,33 @@ BossBladeVisibleOverlap:
         clc
         adc #13
         sta $90
-        adc #3
+        ldx #7
+        cpy #$FF
+        beq BossRightWidth
+        ldx #3
+BossRightWidth:
+        txa
+        clc
+        adc $90
         bne BossIntervalEnd
 BossLeftInterval:
         lda $D0
         sec
-        sbc #15
+        sbc #12
+        sta $91
+        ldx #19
+        cpy #$FF
+        beq BossLeftWidth
+        ldx #15
+BossLeftWidth:
+        stx $90
+        lda $D0
+        sec
+        sbc $90
         sta $90
-        adc #2              ; carry set after subtract: x-12
+        lda $91
 BossIntervalEnd:
+        ldx $82
         sec
         sbc $92
         bcs BossBladeLoRange
@@ -1109,14 +1155,33 @@ BossBladeHit:
 BossBladeMiss:
         lda #9               ; no sword contact, including body-only overlaps
         rts
-BossP0Origins: dc.b 0,7,10,18
-BossP0Widths: dc.b 0,8,16,32
-BossP0Heights: dc.b 0,12,20,30
-BossP0HalfHeight: dc.b 0,6,10,15
 BladeFrom: dc.b $FF,$7F,$3F,$1F,$0F,$07,$03,$01
 BladeTo: dc.b $80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
 BossBodyLo: dc.b <BossBody10,<BossBody11,<BossBody12,<BossBody13,<BossBody20,<BossBody21,<BossBody22,<BossBody23,<BossBody30,<BossBody31,<BossBody32,<BossBody33
 BossBodyHi: dc.b >BossBody10,>BossBody11,>BossBody12,>BossBody13,>BossBody20,>BossBody21,>BossBody22,>BossBody23,>BossBody30,>BossBody31,>BossBody32,>BossBody33
+BossEdgeInk:
+        lda $A5
+        and #8
+        beq BossEdgeRight
+        lda #158
+        sec
+        sbc $D0
+        bcs BossEdgeLimit
+        rts
+BossEdgeRight:
+        lda $D0
+BossEdgeLimit:
+        cmp #140
+        bcc BossEdgeClear
+        sbc #140
+        lsr
+        lsr
+        tay
+        lda BossEdgeMasks,y
+        sta $A0
+BossEdgeClear:
+        rts
+BossEdgeMasks: dc.b $FE,$FC,$F8,$F0,$E0
         ORG $FFE8
 ColdGateway:
         nop
