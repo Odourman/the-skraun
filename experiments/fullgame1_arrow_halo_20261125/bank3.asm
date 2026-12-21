@@ -660,11 +660,11 @@ P0Loop:
 ; ORIGINAL U1-LEG1 LEFT source bitmap, and vice versa. Frozen bit-exact.
         ORG $F36D
 EdgeMask2:
-        dc.b $12,$12,$0C,$0C,$1D,$1D,$1D,$1D,$1F,$1D,$0D,$0C,$18,$18,$0E,$0E
+        dc.b $24,$24,$19,$19,$3A,$3A,$3E,$3E,$3A,$3A,$19,$19,$30,$30,$1C,$1C 
 EdgeMask4:
-        dc.b $04,$04,$03,$03,$07,$07,$07,$07,$07,$07,$03,$03,$06,$06,$03,$03
+        dc.b $09,$09,$06,$06,$0E,$0E,$0F,$0F,$0E,$0E,$06,$06,$0C,$0C,$07,$07 
 EdgeMask6:
-        dc.b $01,$01,$00,$00,$01,$01,$01,$01,$01,$01,$00,$00,$01,$01,$00,$00
+        dc.b $02,$02,$01,$01,$03,$03,$03,$03,$03,$03,$01,$01,$03,$03,$01,$01 
         ORG $F3A0
 ; Visible sprite source in compact indexed ROM tables. Pixel-exact 16 rows.
 ; This replaces obsolete 193B standalone K1-warning profile (space for code).
@@ -1030,7 +1030,7 @@ RectRAMLo:
         dc.b 0,$C0,$D0,$E0
         ORG $F654
 EdgeBottomMask:
-        dc.b $48,$48,$32,$32,$75,$75,$75,$75,$7D,$75,$36,$32,$60,$60,$38,$38
+        dc.b $90,$90,$64,$64,$EA,$EA,$FA,$FA,$EA,$EA,$64,$64,$C0,$C0,$70,$70 
         ; XXIX: bottom-first neutral Ranger, 16 rows plus 14 blank guard rows.
         ; EdgeArtBottom offsets by RRelease=0,2,...,14. PairSecond reads
         ; up to 16 rows. The last legal byte is $F671 (same page).
@@ -1170,11 +1170,11 @@ K1WarningBytes:
 K1StrikeBytes:
         dc.b $4C,$64,$24,$34,$5C,$DC,$EF,$EF,$CC,$DC,$3C,$38,$7C,$44,$7C,$38,$00
 R1NeutralBytes:
-        dc.b $48,$48,$32,$32,$75,$75,$75,$75,$7D,$75,$36,$32,$60,$60,$38,$38,$00 ; 17th zero = out-of-16-row lookup
+        dc.b $90,$90,$64,$64,$EA,$EA,$FA,$FA,$EA,$EA,$64,$64,$C0,$C0,$70,$70,$00 ; 17th zero = out-of-16-row lookup
 R1DrawBytes:
-        dc.b $48,$48,$2A,$2A,$75,$75,$7F,$7F,$75,$75,$32,$32,$70,$60,$38,$38,$00 ; 17th zero = out-of-16-row lookup
+        dc.b $90,$90,$5C,$5C,$F2,$F2,$FE,$FE,$F2,$F2,$6C,$6C,$C0,$C0,$70,$70,$00 ; 17th zero = out-of-16-row lookup
 R1ReleaseBytes:
-        dc.b $48,$48,$2A,$2A,$71,$7D,$7F,$7F,$71,$71,$32,$32,$50,$40,$38,$38,$00 ; 17th zero = out-of-16-row lookup
+        dc.b $90,$90,$54,$54,$F2,$F2,$FE,$FE,$E2,$E2,$64,$64,$80,$80,$70,$70,$00 ; 17th zero = out-of-16-row lookup
 K1WalkBBytes:
         dc.b $68,$2C,$25,$35,$5D,$DF,$EE,$EE,$CE,$DC,$3C,$38,$7C,$44,$7C,$38,$00
         ORG $F820
