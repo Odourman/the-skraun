@@ -785,6 +785,9 @@ StageExitRun:
         lda #0
         sta $9C     ; no pickup along a forced path; bank 2 restores display state this frame
         ldx $82
+        lda $BE
+        and #$20
+        bne EnterStage
         lda $80
         clc
         adc #4
@@ -812,6 +815,7 @@ ExitSampleColumns:
 ExitMaskIndex:
         tay
         lda ExitPixelMasks,y
+RunMask:
         sta $B8
         lda #0
         sta $8E  ; facing right, no joystick reaches motion
@@ -840,6 +844,51 @@ ExitGaitLo:
         dc.b 0,0,$72,$7E,$00,$14,$00,$1E
 ExitGaitHi:
         dc.b 0,0,$F5,$F5,$F6,$F6,$F7,$F7
+; XXXIX: initial centre 80 is a sentinel only on the first frame.
+; Render partial P0 via the low GRP bits at the TIA wrap boundary.
+; At the first fully visible pose convert back to ordinary coordinates.
+EnterStage:
+        lda $80
+        cmp #80
+        bne EnterAdvance
+        lda EntrySeed,x
+EnterAdvance:
+        clc
+        adc #4
+        cmp EntryEndX,x
+        bcc EnterStore
+        sbc #160
+EnterStore:
+        sta $80
+        cmp #128
+        bcc EnterFull
+        sta $B8
+        lda EntryEndX,x
+        sec
+        sbc $B8
+        cpx #1
+        beq EnterColumn
+        lsr
+        cpx #2
+        beq EnterColumn
+        lsr
+EnterColumn:
+        tay
+        lda ExitPixelMasks,y
+        eor #$FF
+        jmp RunMask
+EnterFull:
+        cmp #80
+        bcc EnterReady
+        lda #80
+        sta $80
+EnterReady:
+        lda #$FF
+        jmp RunMask
+EntrySeed:
+        dc.b 0,159,154,146
+EntryEndX:
+        dc.b 0,167,170,178
         ORG $FFE8
 ColdGateway:
         nop
