@@ -1676,22 +1676,22 @@ WorldVert:
         dc.b $08,$30,$7A,$A0
         dc.b $0A,$30,$78,$A0
 BossExpandWalls:
-        sta ScratchIX       ; $FC to pre-expand four native 4-clock boxes
         ldx #12
 BossExpandNext:
         lda $C0,x
         clc
-        adc ScratchIX
+        adc #$F4
         sta $C0,x
         lda $C1,x           ; A0 + $FC carried because all physical left edges are >= 16
-        sbc ScratchIX
+        sbc #$F4
         sta $C1,x
         txa
         sbc #3              ; subtraction above borrowed (physical right edge < $FC)
         tax
         bpl BossExpandNext
-        rts
-        ds $FA71-*,0
+        lda $C3
+        jmp BossExtendBandBottom
+        ds $FA73-*,0
 
         ; INTIM acknowledges timeout. Preserve it for BudgetedSound and
         ; OverScanWait, even when the timer wraps between BIT and LDA.
@@ -1704,8 +1704,6 @@ RangerCheckTimer:
         cmp #35
         bcc RangerFallbackReserve
         jmp H9RearmRanger
-        nop
-        nop
 RangerTimerTooLate:
         jmp RangerRestorePosition
 RangerFallbackReserve:
@@ -2548,12 +2546,24 @@ IXEntryY: dc.b 64,64,244,178,76,76,244,178,88,88,244,178,104,104,244,178
 RangerColors: dc.b $00,$C6,$C8,$86,$88,$66,$68,$82,$84
 RangerCooldowns: dc.b 0,66,60,60,54,48,42,38,34
 KnightRestByLevel: dc.b 0,10,7,5
-KnightAttackBit: dc.b 1,0,0,0,0,0,0,2
+KnightAttackBit: dc.b 1 ; only index 0 and 7 are read (K1/K2).
+BossExtendLowerBand:
+        lda $CB
+        adc #12         ; Carry clear from the previous BCC.
+        bne BossStoreLower  ; 156..164 plus at most 12: never zero.
+        dc.b 2               ; index 7, K2's hit bit, at $FFD9.
+BossExtendBandBottom:
+        adc #12          ; Carry clear from the terminating wall loop subtraction.
+        sta $C3
+        bcc BossExtendLowerBand
         ORG $FFE0
 ; Tail gateway: current KnightTick return address remains on stack.
 KnockBankEnter:
-        lda $FFF8
+        bit $FFF8           ; preserve A: $30 impact, negative active countdown
         rts                  ; fetched after bank2 returns via $FFE0
+BossStoreLower:
+        sta $CB
+        rts
         ORG $FFE8
 ColdGateway:
         nop

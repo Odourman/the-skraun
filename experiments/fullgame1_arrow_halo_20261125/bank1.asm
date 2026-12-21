@@ -392,28 +392,28 @@ ReachSnapshot:
         lda $80
         cmp $D0
         bcc WiderHaloRight
-        sbc #2
+        sbc #8
         cmp $D0
         bcs StoreBossHaloX
         bcc UseBossAnchor
 WiderHaloRight:
-        adc #2
+        adc #8
         cmp $D0
         bcc StoreBossHaloX
 UseBossAnchor:
         lda $D0
 StoreBossHaloX:
         sta $F4          ; expand approved core by two clocks on each side, no Y change
-        lda #$25
+        lda #$27
         sta $05
         ldx #0
         lda $B0          ; original SwordWarn snapshot
-        bmi BossArtDone  ; keep native corpse pose
+        bmi BossDefeatedArt
         bne BossWarning
         lda $B1
         bne BossStrike
         lda $A5
-        bmi BossArtDone
+        bmi BossImpact
         and #4
         beq BossPose
         ldx #3
@@ -431,6 +431,9 @@ BossStrike:
         sbc #6           ; left-strike index 0..2
         pha
         ldx #4
+        bne BossPose
+BossDefeatedArt:
+        ldx #5
 BossPose:
         lda BossPoseOffsets,x
         sta $B6
@@ -438,12 +441,12 @@ BossPose:
         sta $B7
 BossArtDone:
         ldx $AF
-        dex
-        dex
-        dex
-        dex
+        txa
+        sec
+        sbc #13
+        tax
         lda $B6
-        cmp #$40          ; left strike uniquely begins at FF40
+        cmp #$38          ; left strike starts the last interleaved block
         bne StoreBossX
         lda $B7
         cmp #$FF
@@ -464,7 +467,11 @@ StoreReach:
         sty $F3
         sta $F2
         jmp StageExitHud
-BossPoseOffsets: dc.b $00,$10,$20,$30,$40
+BossPoseOffsets: dc.b $00,$01,$1C,$1D,$38,$39
+BossImpact:
+        lda #$0E          ; distinct even if a wall blocks the physical displacement
+        sta $07
+        bne BossPose      ; ldx #0 earlier: retain the armored silhouette
         ORG $F6BB
 HudEntryFromGraphics:
         jmp ReachSnapshot
@@ -1014,16 +1021,16 @@ BossBladeVisibleOverlap:
         bne BossLeftInterval
         lda $D0
         clc
-        adc #4
+        adc #13
         sta $90
-        adc #5
+        adc #3
         bne BossIntervalEnd
 BossLeftInterval:
         lda $D0
         sec
-        sbc #10
+        sbc #19
         sta $90
-        adc #5              ; carry set after subtract: x-4
+        adc #2              ; carry set after subtract: x-16
 BossIntervalEnd:
         sec
         sbc $92

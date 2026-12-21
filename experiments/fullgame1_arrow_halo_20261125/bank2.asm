@@ -338,14 +338,14 @@ SetWaveTarget:
         cmp #5
         bne RegularWave
         lda BossRun
-        cmp #$E0
+        cmp #$D8
         and #$F8
         bcs BossCountReady
         adc #8
 BossCountReady:
         sta BossRun
         lsr
-        adc #8                 ; bit 0 known clear: 12 on visit 5, cap 120
+        adc #12                ; 16 HP on first boss, +4 per encounter; cap 120
         sta $B6                ; boss HP in existing stage-init mailbox
         lda #1
         sta KillsNeed
@@ -542,14 +542,14 @@ KBInitFaceNormal:
         ora #8
 KBStoreFacing:
         sta KBFacing,x
-        ldy $F2            ; select original normal or shorter boss hitstun
+        ; KnockFreshImpact carries the strength-table index in Y.
         lda KnockSteps,y
         sta KBRest,x
         lda #0
         sta KBWarn,x
         sta KBStrike,x
         jmp KnockBankReturn
-        ds 4,0
+        ds 6,0
 XVIInvulnerabilityTick:
         dec Invulnerable
         lda Invulnerable
@@ -721,7 +721,7 @@ RepeatRects:
 XXGeoMasks:
         dc.b $7F,$3F,$3F,$3F,$3F,$1F,$1F,$1F,$1F,$0F,$0F,$0F,$8F,$87,$87,$87,$C7,$C3,$C3,$C3,$E3,$E1,$E1,$E1,$F1,$F0,$F0,$F0,$F8,$F8,$F8,$F8,$FC,$FC,$FC,$FC,$FE,$FE,$FE,$FE
 KnockSteps:
-        dc.b $88,$88,$8A,$8C,$90,$94,$86,$88,$8A,$88,$88
+        dc.b $88,$8A,$8C,$8C,$90,$94,$88,$8A,$8C,$88,$88
         ORG $F480
 ; XVI-A: former bank3 F8E1 code moved off the arrow table guard.
 ; All uses are VBLANK before P1 planner changes KnightX ($AF).
@@ -1274,12 +1274,15 @@ XXStoreMask:
         sta $A6
 XXPlanReturn:
         jmp PlanP1Return
+
+KnockHitNear:
+        jmp KnockFreshImpact
         ORG $F900
 ; Incremental swept knockback. Same two actor slots, no additional RIOT.
 Knockback:
-        lda KBRest,x
-        bmi KnockAdvance
-        jmp KnockInit
+        cmp #$30
+        beq KnockHitNear
+        jmp KnockAdvance
 KnockAdvance:
         ; Count down 12/16/20 frames. Direction/facing packed in old facing byte.
         and #$3F
@@ -1420,7 +1423,23 @@ KBExit:
         jmp KnockBankReturn
 KnockDX: dc.b 1,-1,0,0,1,-1,1,-1
 KnockDY: dc.b 0,0,1,-1,1,1,-1,-1
-KnockPattern: dc.b 0,3,0,3,0,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3
+KnockPattern: dc.b 0,3,0,3,0,3,0,3,3,3,3,3,3,3,3,3,3,3,3,3
+        ; 20 is the maximum legal countdown. Keep the table address and
+        ; replace only its unreachable suffix; preserve all other labels.
+KnockFreshImpact:
+        bit $F3               ; boss frame marker, never the blade verdict in F2
+        bmi KnockBossInit
+        lda KBRest,x
+        bpl KnockNormalInit
+        jmp KnockAdvance      ; normal knight keeps legacy treatment
+KnockBossInit:
+        ldy Level
+        dey                   ; 0..2; no dependence on sword-hit pixel verdict
+        jmp KnockInit
+KnockNormalInit:
+        ldy $F2               ; 3..5, with same-frame growth as before
+        jmp KnockInit
+        ORG $FA1A
 ; Only called while awaiting start, or when initialization enters that state.
 ; Phase bit 4 = SELECT held; bit 5 = Expert. RESET wins. A fresh FIRE
 ; consumes the mode selected by this frame before entering gameplay.
@@ -2004,3 +2023,4 @@ ExitKeepProps:
         ORG $FFFC
         dc.w GameBankReset
         dc.w GameBankReset
+
