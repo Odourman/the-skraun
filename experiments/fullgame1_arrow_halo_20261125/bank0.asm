@@ -205,7 +205,7 @@ IXEntryGate:
         and #$FC
         cmp #$70
         bne XVICombatGate
-        jmp IXEntryTick
+        jmp ModeEntry
 XVICombatGate:
         jmp IXKnightCombat
 IXAxisCadence: dc.b 1,1,1,1,0,1,0,1
@@ -369,10 +369,12 @@ KnightChase:
         tay
         lda $86
         and #$20
-        bne KnightMoveStart
+        bne FastPursuit
         lda IXAxisCadence,y
         beq KnightReturn
         jmp KnightMoveStart
+FastPursuit:
+        jmp ExpertChase
         ds $F219-*,0
 KnightMoveStart:
         lda K1X,x
@@ -1830,6 +1832,50 @@ ExitRetire:
         sta HaloFrames
         lda #$60
         jmp QueueSound
+; XXXIX: exactly one combat/timer tick. Unit steps retain each wall
+; test and gait. Stop on first arrival in the ordinary warning box.
+ExpertChase:
+        ; Avoid charging extra AI work against a live arrow or Ranger.
+        lda RAlive
+        ora ArrowDX
+        ora ArrowDY
+        bne SingleChase
+        ; Two unit steps can reach neither obstacle band if the
+        ; whole Y sweep is clear. Also allow the central X corridor.
+        lda K1Y,x
+        sec
+        sbc #10
+        cmp $C3
+        bcc CheckCorridor
+        adc #19
+        cmp $CA
+        bcc DoubleChase
+CheckCorridor:
+        lda K1X,x
+        sec
+        sbc #6
+        cmp $C1
+        bcc SingleChase
+        adc #11
+        cmp $C4
+        bcs SingleChase
+DoubleChase:
+        jsr KnightMoveStart
+        jsr KnightInRange
+        bne FastDone
+SingleChase:
+        jmp KnightMoveStart
+FastDone:
+        rts
+ModeEntry:
+        lda $86
+        and #$20
+        beq OneEntry
+        jsr IXEntryTick
+        lda K1Rest,x
+        beq FastDone
+OneEntry:
+        jmp IXEntryTick
         ORG $FC00
 RepositionSurvivors:
         lda #0
